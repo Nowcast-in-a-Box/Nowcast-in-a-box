@@ -1,0 +1,32 @@
+{
+  "name": "nib-desktop",
+  "version": "0.0.13",
+  "private": true,
+  "description": "Nowcast-in-a-Box desktop shell",
+  "author": "Nowcast-in-a-Box contributors",
+  "main": "src/main.cjs",
+  "scripts": {
+    "test": "node --test test/*.test.cjs",
+    "prepare:nib": "node scripts/prepare.cjs",
+    "dev": "npm run prepare:nib && electron .",
+    "pack": "npm run prepare:nib && electron-builder --dir",
+    "dist": "npm run prepare:nib && electron-builder"
+  },
+  "dependencies": {
+    "yaml": "^2.8.1"
+  },
+  "devDependencies": {
+    "electron": "^39.2.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "org.nowcastinabox.desktop",
+    "productName": "NiB Desktop",
+    "files": ["src/**/*", "package.json"],
+    "extraResources": [{"from": "build", "to": "nib"}],
+    "directories": {"output": "dist"},
+    "mac": {"target": ["dmg", "zip"], "category": "public.app-category.weather"},
+    "win": {"target": ["nsis"]},
+    "linux": {"target": ["AppImage", "deb"], "category": "Science"}
+  }
+}

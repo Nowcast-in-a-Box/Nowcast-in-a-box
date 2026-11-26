@@ -21,6 +21,8 @@
 
 **Nowcast-in-a-Box (NiB)** is a local runtime for AI precipitation nowcasting. It connects your radar or satellite files to models, runs them in Docker, and saves the forecasts. You don't write code, and you don't install Python.
 
+An experimental Electron desktop shell for the v0.0.13 local runtime is in [desktop/](desktop/README.md). It is a source prototype, separate from the release packages below.
+
 Hub exports order configuration. The local Handler webpage lets you edit it, run models and inspect results.
 
 ## What you get

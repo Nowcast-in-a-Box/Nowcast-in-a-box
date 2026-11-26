@@ -1,0 +1,113 @@
+const { app, BrowserWindow, ipcMain, dialog, session } = require('electron');
+const { execFile, spawn } = require('node:child_process');
+const { promisify } = require('node:util');
+const path = require('node:path');
+const { prepareConfig, ensureHandler, isAllowedAppURL } = require('./runtime.cjs');
+
+const execFileAsync = promisify(execFile);
+const version = `v${app.getVersion()}`;
+let mainWindow;
+let appPorts = [];
+const singleInstance = app.requestSingleInstanceLock();
+
+if (!singleInstance) app.quit();
+else app.on('second-instance', () => {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.focus();
+  }
+});
+
+function bundledPath(...parts) {
+  return path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, '..'), ...(app.isPackaged ? ['nib'] : ['build']), ...parts);
+}
+
+function secureWindow({ preload = false } = {}) {
+  const win = new BrowserWindow({
+    width: 1280, height: 850, minWidth: 900, minHeight: 640,
+    show: false,
+    webPreferences: {
+      preload: preload ? path.join(__dirname, 'preload.cjs') : undefined,
+      contextIsolation: true, nodeIntegration: false, sandbox: true,
+      webSecurity: true, webviewTag: false
+    }
+  });
+  const blockExternalNavigation = (event, url) => {
+    if (!isAllowedAppURL(url, appPorts)) event.preventDefault();
+  };
+  win.webContents.on('will-navigate', blockExternalNavigation);
+  win.webContents.on('will-redirect', blockExternalNavigation);
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (isAllowedAppURL(url, appPorts)) {
+      const viewer = secureWindow();
+      viewer.loadURL(url).then(() => viewer.show()).catch(() => viewer.destroy());
+    }
+    return { action: 'deny' };
+  });
+  return win;
+}
+
+function setStartup(message) {
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('nib:startup', message);
+}
+
+async function runStatus(binary, configPath) {
+  try {
+    await execFileAsync(binary, ['status', '-config', configPath], { timeout: 5000, windowsHide: true });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function fetchStatus(url) {
+  const response = await fetch(new URL('v1/status', url), { redirect: 'error', signal: AbortSignal.timeout(5000) });
+  if (!response.ok) throw new Error(`Handler status returned HTTP ${response.status}`);
+  return response.json();
+}
+
+async function launch() {
+  mainWindow = secureWindow({ preload: true });
+  await mainWindow.loadFile(path.join(__dirname, 'loading.html'));
+  mainWindow.show();
+  try {
+    const binary = bundledPath('bin', process.platform === 'win32' ? 'nib-handler.exe' : 'nib-handler');
+    const prepared = prepareConfig({
+      templatePath: bundledPath('config.yaml'), stateDir: app.getPath('userData'), resourcesPath: bundledPath('resources')
+    });
+    appPorts = [prepared.ports.handler, prepared.ports.review];
+    const status = await ensureHandler({
+      url: prepared.url,
+      configPath: prepared.configPath,
+      expectedVersion: version,
+      runStatus: () => runStatus(binary, prepared.configPath),
+      spawnStart: () => new Promise((resolve, reject) => {
+        const child = spawn(binary, ['start', '-config', prepared.configPath], {
+          detached: true, stdio: 'ignore', windowsHide: true
+        });
+        child.once('error', reject);
+        child.once('spawn', () => { child.unref(); resolve(); });
+      }),
+      fetchStatus
+    });
+    if (status.docker?.ok === false) setStartup('Docker is not ready. You can still edit orders and inspect previous runs.');
+    await mainWindow.loadURL(prepared.url);
+  } catch (error) {
+    setStartup(`Could not open NiB Desktop.\n\n${error.message}\n\nIf another NiB Handler is running, stop it with its original launcher and reopen this app.`);
+  }
+}
+
+if (singleInstance) app.whenReady().then(() => {
+  session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false));
+  session.defaultSession.setPermissionCheckHandler(() => false);
+  ipcMain.handle('nib:choose-folder', async event => {
+    if (!mainWindow || event.sender !== mainWindow.webContents || event.senderFrame !== mainWindow.webContents.mainFrame ||
+        !isAllowedAppURL(event.senderFrame.url, appPorts)) throw new Error('Folder picker is available only in the local NiB console');
+    const result = await dialog.showOpenDialog(mainWindow, { properties: ['openDirectory'] });
+    return result.canceled ? null : result.filePaths[0];
+  });
+  launch();
+  app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) launch(); });
+});
+
+app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });

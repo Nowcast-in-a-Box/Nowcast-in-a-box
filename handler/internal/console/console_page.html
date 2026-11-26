@@ -703,7 +703,7 @@
             <template id="dataset-row"><fieldset class="dataset-detail">
               <legend></legend>
               <label class="field"><span>Local folder path</span><input name="root" autocomplete="off" spellcheck="false"></label>
-              <div class="form-actions editor-actions"><button type="button" class="primary" name="save" data-icon="save">Save folder</button><button type="button" class="secondary" name="inspect" data-icon="inspect">Inspect sample</button><button type="button" class="secondary" name="clear">Clear folder</button></div>
+              <div class="form-actions editor-actions"><button type="button" class="secondary" name="browse" hidden>Choose folder…</button><button type="button" class="primary" name="save" data-icon="save">Save folder</button><button type="button" class="secondary" name="inspect" data-icon="inspect">Inspect sample</button><button type="button" class="secondary" name="clear">Clear folder</button></div>
               <p role="status" class="dataset-feedback"></p><div class="inspect-result" hidden></div>
             </fieldset></template>
             <div class="settings-footer"><p id="settings-status" role="status"></p><button id="reload-settings" type="button" class="secondary">Reload settings</button></div>
@@ -2558,6 +2558,7 @@ function renderInspection(node, result) {
 function datasetRow({id, title}, savedRoot, folderState) {
   const row = $("dataset-row").content.firstElementChild.cloneNode(true);
   const root = row.elements.root, status = row.querySelector('[role="status"]'), output = row.querySelector(".inspect-result");
+  row.elements.browse.hidden = !window.nibDesktop?.chooseFolder;
   row.querySelector("legend").textContent = title || id;
   root.value = savedRoot;
   decorateButtons(row);
@@ -2575,10 +2576,13 @@ function datasetRow({id, title}, savedRoot, folderState) {
   row.oninput = event => { update(); const dirty = row.hasAttribute("data-dirty"); setFeedback(status, dirty ? "Unsaved folder." : "", dirty ? "pending" : "neutral"); if (event.target === root) invalidatePreflight(); };
   row.onclick = async event => {
     const action = event.target.closest("button")?.name;
-    if (!["save", "clear", "inspect"].includes(action) || row.disabled) return;
+    if (!["browse", "save", "clear", "inspect"].includes(action) || row.disabled) return;
     row.disabled = true; output.hidden = true;
     try {
-      if (action === "inspect") {
+      if (action === "browse") {
+        const chosen = await window.nibDesktop.chooseFolder();
+        if (chosen) { root.value = chosen; update(); invalidatePreflight(); setFeedback(status, "Folder selected. Save it to use for runs.", "pending"); }
+      } else if (action === "inspect") {
         setFeedback(status, "Reading a sample…", "pending");
         const result = await api("/v1/datasets/" + encodeURIComponent(id) + "/inspect", {method: "POST"});
         renderInspection(output, result); setFeedback(status, "Inspection complete.", "ok");
