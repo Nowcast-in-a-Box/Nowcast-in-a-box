@@ -62,7 +62,7 @@
         <label class="tiny muted">Parameters</label>
         <div id="q-params"></div>
 
-        <label class="tiny muted" style="display:block; margin-top:12px">Init time (last 7 days by default)</label>
+        <label class="tiny muted" id="q-init-label" style="display:block; margin-top:12px">Init time (last 7 days by default)</label>
         <div class="chips" id="q-init-quick" style="margin-top:6px"></div>
         <!-- The browser's own date picker cannot be changed: it draws its own
              footer, with Today and Clear on it and no way to say done. So the
@@ -93,7 +93,29 @@
           </div>
         </div>
 
-        <div class="row" style="gap:10px; margin-top:12px; align-items:flex-end">
+        <div id="spectrum-controls" hidden style="margin-top:12px">
+          <label class="tiny muted">Spectrum time</label>
+          <div class="chips" id="spectrum-time-type" style="margin:4px 0">
+            <button class="chip" type="button" data-type="valid">valid time</button>
+            <button class="chip" type="button" data-type="init">init time</button>
+          </div>
+          <div class="row" style="gap:10px; align-items:flex-end">
+            <div class="field" style="flex:1 1 0; min-width:0">
+              <label class="tiny" for="spectrum-time">Time</label>
+              <input type="datetime-local" id="spectrum-time" step="600">
+            </div>
+            <div class="field" style="flex:1 1 0; min-width:0">
+              <label class="tiny" for="spectrum-group">Group by</label>
+              <select id="spectrum-group">
+                <option value="lead">lead</option>
+                <option value="member">member</option>
+              </select>
+            </div>
+            <button class="act" id="btn-spectrum" style="flex:0 0 auto">Show spectra</button>
+          </div>
+        </div>
+
+<div class="row" style="gap:10px; margin-top:12px; align-items:flex-end">
           <div class="field" style="flex:1 1 0; min-width:0">
             <label for="q-axis">Along</label>
             <select id="q-axis">
@@ -124,6 +146,7 @@
             </div>
           </div>
           <img id="chart" alt="chart of the current query" style="width:100%; height:auto; display:block">
+<div id="spectrum-host" hidden></div>
         </div>
         <div id="chart-empty" class="empty">Pick a config and run a query.</div>
         <!-- What the picture is of, and the numbers behind it, below the picture

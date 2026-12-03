@@ -13,10 +13,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Sequence
 
-from ..core.quantities import FAMILIES
+from ..core.quantities import FAMILIES, FAMILY_OF
 
 ARRIVAL_PATH = Path(__file__).with_name("schema-arrival.sql")
 SCHEMA_PATH = Path(__file__).with_name("schema.sql")
+RALSD_PATH = Path(__file__).with_name("schema-ralsd.sql")
 
 UTC = timezone.utc
 
@@ -89,6 +90,14 @@ def _selected(name: str) -> str:
     return f"{DERIVED[name]} AS {name}" if name in DERIVED else name
 
 
+def _agg(column: str, family: str) -> str:
+    """Aggregate one value column: AVG for the final-value families, SUM else."""
+    spec = FAMILY_OF.get(family)
+    if spec is not None and column in spec.mean_columns:
+        return f"AVG({column})"
+    return f"SUM({column})"
+
+
 @dataclass(frozen=True)
 class Between:
     """Inclusive range filter, so a two-element list is never ambiguous."""
@@ -133,6 +142,12 @@ class Store:
             "SELECT 1 FROM sqlite_master WHERE type='table' AND name='arrival'"
         ).fetchone():
             self.conn.executescript(ARRIVAL_PATH.read_text(encoding="utf-8"))
+        # same idea for the spectral block: a store written before RALSD existed
+        # has to gain q_spectral, and a store that has it must not be touched.
+        if not self.conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='q_spectral'"
+        ).fetchone():
+            self.conn.executescript(RALSD_PATH.read_text(encoding="utf-8"))
         self.conn.commit()
 
     def _refuse_an_older_layout(self) -> None:
@@ -424,7 +439,8 @@ class Store:
         values = list(VALUE_COLUMNS[family])
 
         select = ", ".join(
-            [_selected(c) for c in cols] + [f"SUM({v}) AS {v}" for v in values]
+            [_selected(c) for c in cols]
+            + [f"{_agg(v, family)} AS {v}" for v in values]
         )
         sql = f"SELECT {select} FROM {TABLE_OF[family]}"
         where, params = _build_where(filters or {})

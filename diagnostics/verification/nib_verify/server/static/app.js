@@ -90,6 +90,8 @@ const state = {
   poll: null,
   job: null,
   chartUrl: null,
+  spectrumTimeType: "valid",
+  lastSpectrumDirty: false,
   visualization: null,
   kind: "line",
   hidden: [],            // members the legend has been clicked off
@@ -1406,6 +1408,98 @@ async function onMethodPicked() {
     if (values.length) state.picked[key] = [values[Math.floor((values.length - 1) / 2)]];
   }
   renderParams(entry || null);
+  syncSpectrumMode();
+}
+
+function isSpectrum() {
+  return ($("#q-method") || {}).value === "spectrum";
+}
+
+//: The spectrum view swaps the range-and-group form for a single time, a time
+//: type (valid/init) and a grouping (lead/member). Nothing else on the form
+//: changes; the same config select keeps the group in view.
+function syncSpectrumMode() {
+  const on = isSpectrum();
+  const controls = $("#spectrum-controls");
+  if (controls) controls.hidden = !on;
+  for (const el of [
+    $("#q-init-label"), $("#q-init-quick"), $("#btn-init-range"),
+    ($("#q-lead-from") || {}).closest ? $("#q-lead-from").closest(".row") : null,
+    ($("#q-axis") || {}).closest ? $("#q-axis").closest(".row") : null,
+    $("#btn-query"),
+  ]) {
+    if (el) el.hidden = on;
+  }
+  const host = $("#spectrum-host");
+  const img = $("#chart");
+  const legendRow = ($("#chart-legend") || {}).closest ? $("#chart-legend").closest(".row") : null;
+  if (on) {
+    const blank = $("#chart-empty"); if (blank) blank.hidden = true;
+    if (img) img.hidden = true;
+    if (legendRow) legendRow.hidden = true;
+    const time = $("#spectrum-time");
+    if (time && !time.value) {
+      const span = state.initSpan;
+      const end = span ? new Date(span[1]) : new Date();
+      time.value = localStamp(end);
+    }
+    renderSpectrumTimeType();
+    if (host && host.dataset.loaded !== "1") loadSpectrum();
+  } else {
+    if (host) { host.hidden = true; host.innerHTML = ""; delete host.dataset.loaded; }
+    if (img) img.hidden = false;
+    if (legendRow) legendRow.hidden = false;
+  }
+}
+
+function renderSpectrumTimeType() {
+  const pick = state.spectrumTimeType || "valid";
+  mount($("#spectrum-time-type"), ["valid", "init"].map(kind => h("button", {
+    class: "chip", type: "button", text: kind === "valid" ? "valid time" : "init time",
+    "aria-pressed": String(pick === kind),
+    onclick: () => { state.spectrumTimeType = kind; renderSpectrumTimeType(); loadSpectrum(); },
+  })));
+}
+
+function spectrumParams() {
+  const params = new URLSearchParams();
+  params.set("config", $("#q-config").value);
+  params.set("time_type", state.spectrumTimeType || "valid");
+  const time = utcStamp($("#spectrum-time").value);
+  if (time) params.set("time", time);
+  params.set("group_by", $("#spectrum-group").value);
+  return params;
+}
+
+async function loadSpectrum() {
+  const generation = ++queryGeneration;
+  const host = $("#spectrum-host");
+  if (!host) return;
+  const params = spectrumParams();
+  if (!params.get("time")) {
+    mount($("#query-result"), notice("bad", "Pick a time first."));
+    return;
+  }
+  mount($("#query-result"), empty("Loading spectra…"));
+  try {
+    const data = await api(`/api/spectrum?${params.toString()}`);
+    if (generation !== queryGeneration) return;
+    host.innerHTML = data.svg || "";
+    host.hidden = false;
+    host.dataset.loaded = "1";
+    mount($("#query-result"), []);
+    const note = $("#chart-note");
+    if (note) {
+      const c = data.caliber || {};
+      note.textContent = `${data.time} · ${data.group_by} · caliber v${c.version} `
+        + `k_max=${c.k_max_pixels} · ruler ${c.ruler}`;
+    }
+  } catch (error) {
+    if (generation !== queryGeneration) return;
+    host.hidden = true;
+    delete host.dataset.loaded;
+    mount($("#query-result"), notice("bad", error.message));
+  }
 }
 
 //: What to call each parameter on the form.
@@ -1510,6 +1604,7 @@ function showMetricNotice(text) {
 }
 
 async function runQuery() {
+  if (isSpectrum()) return loadSpectrum();
   const generation = ++queryGeneration;
   const host = $("#query-result");
   if (!$("#q-method").value) {
@@ -1732,6 +1827,9 @@ $("#q-method").addEventListener("change", () => {
 $("#q-axis").addEventListener("change", () => {
   if (state.lastQuery) runQuery(); else renderKindChips();
 });
+  if ($("#spectrum-time")) $("#spectrum-time").addEventListener("change", () => { loadSpectrum(); });
+  if ($("#spectrum-group")) $("#spectrum-group").addEventListener("change", () => { loadSpectrum(); });
+  if ($("#btn-spectrum")) $("#btn-spectrum").addEventListener("click", () => { loadSpectrum(); });
 
 function renderScores(result) {
   // The store always answers, even when nothing matched: an ungrouped query
@@ -1828,7 +1926,7 @@ function renderMetricGroups() {
 // Every metric as a button, one row per family. The select underneath stays and
 // keeps doing the work: a click sets its value and fires change, so nothing
 // downstream has to know that what is being clicked is no longer the select.
-const FAMILY_ROWS = ["continuous", "yes_or_no", "spatial", "moments"];
+const FAMILY_ROWS = ["continuous", "yes_or_no", "spatial", "spectral"];
 
 function syncMethodChips() {
   const select = $("#q-method");

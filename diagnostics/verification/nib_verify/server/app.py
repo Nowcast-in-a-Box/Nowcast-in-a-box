@@ -51,6 +51,8 @@ from ..core.metrics import list_metrics as metric_list
 from ..core.planner import plan as plan_tasks
 from ..core.planner import planned_runs
 from ..query.integrity import daily_series, day_detail, integrity
+from ..query.spectrum import SpectrumError, spectrum_payload
+from ..report.spectrum import spectrum_svg
 from ..query.service import QueryError, available_expansions, query_scores
 from ..runner.executor import RunRef, run_tasks
 from ..runner.lock import Locked, SingleInstanceLock
@@ -123,6 +125,7 @@ def create_app(
             content={"error": "NotFound", "detail": str(exc)},
         )
 
+    @app.exception_handler(SpectrumError)
     @app.exception_handler(ConfigError)
     @app.exception_handler(QueryError)
     @app.exception_handler(ManifestError)
@@ -494,6 +497,28 @@ def create_app(
                 ),
             )
         return result
+
+    @app.get("/api/spectrum")
+    def get_spectrum(request: Request):
+        """One time, one grouping: the spectra, and the SVG that draws them."""
+        params = request.query_params
+        config_id = params.get("config")
+        if not config_id:
+            raise SpectrumError("config is required")
+        cfg = library.get(config_id)
+        payload = spectrum_payload(
+            make_access(),
+            cfg,
+            time_type=params.get("time_type") or "valid",
+            time=params.get("time"),
+            group_by=params.get("group_by") or "lead",
+        )
+        payload["svg"] = spectrum_svg(
+            payload["k"],
+            payload["subplots"],
+            title=f"{cfg.name} — spectra at {payload['time']}",
+        )
+        return payload
 
     @app.get("/api/integrity")
     def get_integrity(request: Request):
