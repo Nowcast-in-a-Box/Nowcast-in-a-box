@@ -2033,7 +2033,7 @@ const FAMILY_ROWS = ["continuous", "yes_or_no", "moments", "spatial", "spectral"
 const ROW_OF = { spectral: "spatial" };
 //: method-level overrides: SSIM is a spatial score even though its sums live
 //: in the moments block, so it shows up beside FSS/RALSD/PSD and not beside corr.
-const METHOD_ROW_OF = { ssim: "spatial" };
+const METHOD_ROW_OF = { ssim: "spatial", corr: "spatial" };
 
 function syncMethodChips() {
   const select = $("#q-method");
