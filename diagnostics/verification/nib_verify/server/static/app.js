@@ -1830,6 +1830,7 @@ $("#q-axis").addEventListener("change", () => {
   if (state.lastQuery) runQuery(); else renderKindChips();
 });
   if ($("#spectrum-time")) $("#spectrum-time").addEventListener("change", () => { loadSpectrum(); });
+  if ($("#btn-spectrum-time-ok")) $("#btn-spectrum-time-ok").addEventListener("click", () => { loadSpectrum(); });
   if ($("#spectrum-group")) $("#spectrum-group").addEventListener("change", () => { loadSpectrum(); });
   if ($("#btn-spectrum")) $("#btn-spectrum").addEventListener("click", () => { loadSpectrum(); });
 

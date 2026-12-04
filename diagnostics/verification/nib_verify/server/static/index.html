@@ -99,11 +99,15 @@
             <button class="chip" type="button" data-type="valid">valid time</button>
             <button class="chip" type="button" data-type="init">init time</button>
           </div>
-          <div class="row" style="gap:10px; align-items:flex-end">
+          <div class="row" style="gap:8px; margin-top:6px">
             <div class="field" style="flex:1 1 0; min-width:0">
-              <label class="tiny" id="spectrum-time-label" for="spectrum-time">Time</label>
-              <input type="datetime-local" id="spectrum-time" step="600">
+              <label class="tiny" id="spectrum-time-label" for="spectrum-time">Valid time</label>
+              <input type="datetime-local" id="spectrum-time" step="600" style="width:100%">
             </div>
+            <button class="chip primary" id="btn-spectrum-time-ok" type="button"
+                    style="flex:0 0 auto; align-self:flex-end">OK</button>
+          </div>
+          <div class="row" style="gap:10px; margin-top:10px; align-items:flex-end">
             <div class="field" style="flex:1 1 0; min-width:0">
               <label class="tiny" for="spectrum-group">Group by</label>
               <select id="spectrum-group">
@@ -115,9 +119,9 @@
           </div>
         </div>
 
-<div class="row" style="gap:10px; margin-top:12px; align-items:flex-end">
-          <div class="field" style="flex:1 1 0; min-width:0">
-            <label for="q-axis">Along</label>
+          <div class="row" style="gap:10px; margin-top:12px; align-items:flex-end">
+            <div class="field" style="flex:1 1 0; min-width:0">
+              <label for="q-axis">Along</label>
             <select id="q-axis">
               <option value="lead_minutes">lead minutes</option>
               <option value="init_time">init time</option>
