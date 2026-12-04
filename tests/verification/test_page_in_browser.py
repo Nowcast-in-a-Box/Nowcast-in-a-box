@@ -617,10 +617,10 @@ def test_the_form_redraws_at_once_and_the_filters_wait_for_the_button(
     first = page.page.locator("#chart").get_attribute("src")
 
     # a filter: no redraw until the button
-    page.page.fill("#q-lead-from", "20")
+    page.page.click('#q-leads button:text-is("20")')
     page.page.wait_for_timeout(600)
     assert page.page.locator("#chart").get_attribute("src") == first, (
-        "typing in a filter started a query"
+        "clicking a lead chip started a query"
     )
 
     # the form: a redraw with no button
@@ -712,11 +712,12 @@ def test_the_defaults_come_off_the_config_and_not_off_the_clock(page, live_serve
     page.load(live_server).tab("results")
     page.page.wait_for_timeout(700)
 
-    lead_from = page.page.eval_on_selector("#q-lead-from", "e => Number(e.value)")
-    lead_to = page.page.eval_on_selector("#q-lead-to", "e => Number(e.value)")
-    assert lead_from <= lead_to and lead_to > 0, (lead_from, lead_to)
-    assert page.page.text_content("#tab-results").count("minutes") >= 1, (
-        "the lead boxes say what they are measured in"
+    total = page.page.eval_on_selector_all("#q-leads button", "els => els.length")
+    pressed = page.page.eval_on_selector_all(
+        "#q-leads button[aria-pressed=true]", "els => els.length")
+    assert total and pressed == total, (pressed, total)
+    assert page.page.text_content("#tab-results").count("Lead") >= 1, (
+        "the lead control says what it is"
     )
     # The range is chosen in a panel of our own, and the panel is the only place
     # it can be accepted. The browser's picker draws its own footer -- Today, and

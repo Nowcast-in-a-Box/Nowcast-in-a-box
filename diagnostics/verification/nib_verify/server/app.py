@@ -506,12 +506,15 @@ def create_app(
         if not config_id:
             raise SpectrumError("config is required")
         cfg = library.get(config_id)
+        raw_leads = params.get("lead")
+        leads = _numbers(raw_leads) if raw_leads else None
         payload = spectrum_payload(
             make_access(),
             cfg,
             time_type=params.get("time_type") or "valid",
             time=params.get("time"),
             group_by=params.get("group_by") or "lead",
+            leads=leads,
         )
         payload["svg"] = spectrum_svg(
             payload["k"],

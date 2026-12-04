@@ -64,8 +64,13 @@ def spectrum_payload(
     time_type: str,
     time: str,
     group_by: str,
+    leads: Sequence[int] | None = None,
 ) -> dict[str, Any]:
-    """One time, one grouping: subplots of radially averaged power spectra."""
+    """One time, one grouping: subplots of radially averaged power spectra.
+
+    ``leads`` narrows the frame set to the leads asked for; None means every
+    lead the config declares.
+    """
     if time_type not in ("valid", "init"):
         raise SpectrumError(f"time_type must be 'valid' or 'init', got {time_type!r}")
     if group_by not in ("member", "lead"):
@@ -73,7 +78,16 @@ def spectrum_payload(
 
     t = _parse_time(time)
     members = [m.name for m in cfg.members if m.active_on(t.date())]
-    leads = sorted({int(lead) for m in cfg.members for lead in m.leads})
+    all_leads = sorted({int(lead) for m in cfg.members for lead in m.leads})
+    if leads is None:
+        leads = all_leads
+    else:
+        unknown = sorted(set(int(x) for x in leads) - set(all_leads))
+        if unknown:
+            raise SpectrumError(f"unknown lead(s) {unknown}; available: {all_leads}")
+        leads = sorted(set(int(x) for x in leads))
+        if not leads:
+            raise SpectrumError("pick at least one lead")
     if not members:
         raise SpectrumError("no active members for this time")
 

@@ -92,6 +92,8 @@ const state = {
   chartUrl: null,
   spectrumTimeType: "valid",
   lastSpectrumDirty: false,
+  pickedLeads: null,
+  leadsDirty: false,
   visualization: null,
   kind: "line",
   hidden: [],            // members the legend has been clicked off
@@ -1373,8 +1375,54 @@ function fillInitDefaults() {
 function fillLeadDefaults() {
   const leads = state.leads.slice().sort((a, b) => a - b);
   if (!leads.length) return;
-  $("#q-lead-from").value = leads[0];
-  $("#q-lead-to").value = leads[leads.length - 1];
+  state.pickedLeads = leads.slice();   // every lead, until the user says otherwise
+  state.leadsDirty = false;
+  renderLeadsChips();
+}
+
+//: The one lead control, shared by every metric and by the spectrum view: a
+//: row of small chips (one per stored lead) with select-all / clear-all beside
+//: it. Scores default to all leads; the spectrum view defaults to the first.
+function renderLeadsChips() {
+  const host = $("#q-leads");
+  if (!host) return;
+  const leads = state.leads.slice().sort((a, b) => a - b);
+  if (!leads.length) return;
+  const picked = state.pickedLeads || [];
+  mount(host, leads.map(lead => h("button", {
+    class: "chip", type: "button", text: String(lead),
+    style: "padding:1px 8px; font-size:10px",
+    "aria-pressed": String(picked.includes(lead)),
+    onclick: () => {
+      state.leadsDirty = true;
+      const at = state.pickedLeads.indexOf(lead);
+      if (at >= 0) state.pickedLeads.splice(at, 1); else state.pickedLeads.push(lead);
+      renderLeadsChips();
+      if (isSpectrum()) loadSpectrum();
+    },
+  })));
+}
+
+function setLeadsAll() {
+  state.leadsDirty = true;
+  state.pickedLeads = state.leads.slice().sort((a, b) => a - b);
+  renderLeadsChips();
+  if (isSpectrum()) loadSpectrum();
+}
+
+function setLeadsClear() {
+  state.leadsDirty = true;
+  state.pickedLeads = [];
+  renderLeadsChips();
+  if (isSpectrum()) loadSpectrum();
+}
+
+function pickedLeadsParam() {
+  const all = state.leads.slice().sort((a, b) => a - b);
+  const picked = (state.pickedLeads || []).slice().sort((a, b) => a - b);
+  // every lead is the default query; only a real restriction is worth the URL
+  if (picked.length === all.length && picked.every((v, i) => v === all[i])) return "";
+  return picked.join(",");
 }
 
 function localStamp(date) {
@@ -1424,11 +1472,23 @@ function syncSpectrumMode() {
   if (controls) controls.hidden = !on;
   for (const el of [
     $("#q-init-label"), $("#q-init-quick"), $("#btn-init-range"),
-    ($("#q-lead-from") || {}).closest ? $("#q-lead-from").closest(".row") : null,
     ($("#q-axis") || {}).closest ? $("#q-axis").closest(".row") : null,
     $("#btn-query"),
   ]) {
     if (el) el.hidden = on;
+  }
+  // the lead chips are shared, so they stay; only the default moves: scores
+  // ask for every lead, the spectrum view for the first one.
+  if (on) {
+    if (!state.leadsDirty && state.pickedLeads && state.pickedLeads.length > 1) {
+      state.pickedLeads = [state.pickedLeads[0]];
+      renderLeadsChips();
+    }
+  } else {
+    if (!state.leadsDirty && state.pickedLeads && state.pickedLeads.length !== state.leads.length) {
+      state.pickedLeads = state.leads.slice().sort((a, b) => a - b);
+      renderLeadsChips();
+    }
   }
   const host = $("#spectrum-host");
   const img = $("#chart");
@@ -1471,6 +1531,8 @@ function spectrumParams() {
   const time = utcStamp($("#spectrum-time").value);
   if (time) params.set("time", time);
   params.set("group_by", $("#spectrum-group").value);
+  const leads = pickedLeadsParam();
+  if (leads) params.set("lead", leads);
   return params;
 }
 
@@ -1611,10 +1673,8 @@ function queryParams() {
   const initTo = utcStamp($("#q-init-to").value);
   if (initFrom) params.set("init_from", initFrom);
   if (initTo) params.set("init_to", initTo);
-  const leadFrom = $("#q-lead-from").value.trim();
-  const leadTo = $("#q-lead-to").value.trim();
-  if (leadFrom) params.set("lead_from", leadFrom);
-  if (leadTo) params.set("lead_to", leadTo);
+  const leads = pickedLeadsParam();
+  if (leads) params.set("lead", leads);
   for (const [key, values] of Object.entries(pickedParams())) {
     params.set(key, values.join(","));
   }
@@ -1650,6 +1710,10 @@ async function runQuery() {
     .filter(([, values]) => !values.length).map(([key]) => PARAM_LABEL[key]);
   if (none.length) {
     showMetricNotice(`Pick at least one ${none.join(" and ")}.`);
+    return true;
+  }
+  if (!(state.pickedLeads || []).length) {
+    showMetricNotice("Pick at least one lead.");
     return true;
   }
   // A mesh is a grid of member x time x lead. A parameter at more than one
@@ -1863,6 +1927,8 @@ $("#q-axis").addEventListener("change", () => {
   if ($("#btn-spectrum-time-ok")) $("#btn-spectrum-time-ok").addEventListener("click", applySpectrumTime);
   if ($("#spectrum-group")) $("#spectrum-group").addEventListener("change", () => { loadSpectrum(); });
   if ($("#btn-spectrum")) $("#btn-spectrum").addEventListener("click", () => { loadSpectrum(); });
+  if ($("#btn-leads-all")) $("#btn-leads-all").addEventListener("click", setLeadsAll);
+  if ($("#btn-leads-clear")) $("#btn-leads-clear").addEventListener("click", setLeadsClear);
 
 function renderScores(result) {
   // The store always answers, even when nothing matched: an ungrouped query

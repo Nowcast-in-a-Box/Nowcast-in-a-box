@@ -82,16 +82,16 @@
           </div>
         </div>
 
-        <div class="row" style="gap:10px; margin-top:10px; align-items:flex-end">
-          <div class="field" style="flex:1 1 0; min-width:0">
-            <label class="tiny" for="q-lead-from">Lead from (min)</label>
-            <input type="number" id="q-lead-from" min="0" step="1" placeholder="all">
+        <div class="field" style="margin-top:10px">
+            <div class="row" style="justify-content:space-between; align-items:center">
+              <label class="tiny muted">Lead (min)</label>
+              <span class="row" style="gap:6px">
+                <button class="chip" id="btn-leads-all" type="button" style="padding:1px 9px; font-size:10px">select all</button>
+                <button class="chip" id="btn-leads-clear" type="button" style="padding:1px 9px; font-size:10px">clear all</button>
+              </span>
+            </div>
+            <div class="chips" id="q-leads" style="margin-top:4px; gap:3px"></div>
           </div>
-          <div class="field" style="flex:1 1 0; min-width:0">
-            <label class="tiny" for="q-lead-to">to (min)</label>
-            <input type="number" id="q-lead-to" min="0" step="1" placeholder="all">
-          </div>
-        </div>
 
         <div id="spectrum-controls" hidden style="margin-top:12px">
           <label class="tiny muted">Time type</label>
