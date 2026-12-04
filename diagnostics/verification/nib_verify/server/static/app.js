@@ -1603,7 +1603,7 @@ function renderParams(entry) {
   if (!entry) return mount(host);
   const shown = ["level", "half_window"].filter(k => state.picked[k] !== undefined);
   if (!shown.length) {
-    return mount(host, h("span", { class: "tiny muted" }, `${familyLabel(ROW_OF[entry.family] || entry.family)}: no parameters`));
+    return mount(host, h("span", { class: "tiny muted" }, `${familyLabel(METHOD_ROW_OF[entry.method] || ROW_OF[entry.family] || entry.family)}: no parameters`));
   }
   // Built as one list and mounted once. ``mount`` clears what it is given, so a
   // row mounted per turn of a loop leaves the last row and nothing else -- and a
@@ -2031,6 +2031,9 @@ function renderMetricGroups() {
 //: says which storage family shows up under which row.
 const FAMILY_ROWS = ["continuous", "yes_or_no", "moments", "spatial", "spectral"];
 const ROW_OF = { spectral: "spatial" };
+//: method-level overrides: SSIM is a spatial score even though its sums live
+//: in the moments block, so it shows up beside FSS/RALSD/PSD and not beside corr.
+const METHOD_ROW_OF = { ssim: "spatial" };
 
 function syncMethodChips() {
   const select = $("#q-method");
@@ -2051,7 +2054,7 @@ function syncMethodChips() {
   }
   const available = ((state.selected || {}).metrics_available) || [];
   let rows = FAMILY_ROWS
-    .map(family => ({ family, items: available.filter(m => (ROW_OF[m.family] || m.family) === family) }))
+    .map(family => ({ family, items: available.filter(m => (METHOD_ROW_OF[m.method] || ROW_OF[m.family] || m.family) === family) }))
     .filter(row => row.items.length);
   if (!rows.length && select.options.length) {
     rows = [{ family: "metrics", items: Array.from(select.options).map(o => ({ method: o.value, label: o.textContent })) }];
