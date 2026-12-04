@@ -8,6 +8,7 @@ the rules this design depends on.  Everything the query layer needs is a
 from __future__ import annotations
 
 import sqlite3
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -126,6 +127,7 @@ class Store:
         self.conn.execute("PRAGMA cache_size=-65536")  # 64 MB
         self.conn.execute("PRAGMA mmap_size=1073741824")  # 1 GB
         self.conn.row_factory = sqlite3.Row
+        self._batch = 0
         self._refuse_an_older_layout()
         # DDL on every open, not just the first, is not free: creating the indexes is a
         # no-op when they exist but the statement still dirties the WAL, and the WAL's
@@ -148,7 +150,7 @@ class Store:
             "SELECT 1 FROM sqlite_master WHERE type='table' AND name='q_spectral'"
         ).fetchone():
             self.conn.executescript(RALSD_PATH.read_text(encoding="utf-8"))
-        self.conn.commit()
+        self.commit()
 
     def _refuse_an_older_layout(self) -> None:
         """Say so if this file was written when the families had other names.
@@ -203,11 +205,30 @@ class Store:
         for key, values in rows:
             self.upsert(family, key, values)
             n += 1
-        self.conn.commit()
+        self.commit()
         return n
 
     def commit(self) -> None:
-        self.conn.commit()
+        # Inside a ``batch`` the caller commits once at the end; every frame of
+        # a long pass is a write, and a commit per frame is a fsync per frame.
+        if not self._batch:
+            self.conn.commit()
+
+    @contextmanager
+    def batch(self):
+        """Defer every commit until the block ends.
+
+        A run writes one row per family per frame and updates the task state
+        twice per frame — a commit each would make a long pass spend most of
+        its time on fsync. Inside this block commits are no-ops; the single
+        real commit happens on exit.
+        """
+        self._batch += 1
+        try:
+            yield
+        finally:
+            self._batch -= 1
+            self.commit()
 
     # -- existence ------------------------------------------------------
     def has(self, family: str, key: Mapping[str, Any]) -> bool:
@@ -259,7 +280,7 @@ class Store:
                 iso_utc(datetime.now(UTC)),
             ),
         )
-        self.conn.commit()
+        self.commit()
 
     def task_state(
         self, group_id: str, member: str, init_time: str, lead_minutes: int
@@ -312,7 +333,7 @@ class Store:
                 NEWLINE.join(messages),
             ),
         )
-        self.conn.commit()
+        self.commit()
 
     def run_history(self, group_id: str, *, limit: int = 10) -> list[dict]:
         rows = self.conn.execute(
@@ -496,7 +517,7 @@ class Store:
             )
             if cur.rowcount:
                 removed[table] = cur.rowcount
-        self.conn.commit()
+        self.commit()
         return removed
 
 
