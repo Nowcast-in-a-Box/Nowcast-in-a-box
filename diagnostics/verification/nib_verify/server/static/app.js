@@ -91,7 +91,6 @@ const state = {
   job: null,
   chartUrl: null,
   spectrumTimeType: "valid",
-  lastSpectrumDirty: false,
   pickedLeads: null,
   leadsDirty: false,
   visualization: null,
@@ -1398,7 +1397,7 @@ function renderLeadsChips() {
       const at = state.pickedLeads.indexOf(lead);
       if (at >= 0) state.pickedLeads.splice(at, 1); else state.pickedLeads.push(lead);
       renderLeadsChips();
-      if (isSpectrum()) loadSpectrum();
+      if (isPsd()) loadSpectrum();
     },
   })));
 }
@@ -1407,14 +1406,14 @@ function setLeadsAll() {
   state.leadsDirty = true;
   state.pickedLeads = state.leads.slice().sort((a, b) => a - b);
   renderLeadsChips();
-  if (isSpectrum()) loadSpectrum();
+  if (isPsd()) loadSpectrum();
 }
 
 function setLeadsClear() {
   state.leadsDirty = true;
   state.pickedLeads = [];
   renderLeadsChips();
-  if (isSpectrum()) loadSpectrum();
+  if (isPsd()) loadSpectrum();
 }
 
 function pickedLeadsParam() {
@@ -1459,7 +1458,7 @@ async function onMethodPicked() {
   syncSpectrumMode();
 }
 
-function isSpectrum() {
+function isPsd() {
   return ($("#q-method") || {}).value === "psd";
 }
 
@@ -1467,7 +1466,7 @@ function isSpectrum() {
 //: type (valid/init) and a grouping (lead/member). Nothing else on the form
 //: changes; the same config select keeps the group in view.
 function syncSpectrumMode() {
-  const on = isSpectrum();
+  const on = isPsd();
   const controls = $("#spectrum-controls");
   if (controls) controls.hidden = !on;
   for (const el of [
@@ -1545,9 +1544,8 @@ function saySpectrumTime() {
   const button = $("#btn-spectrum-time");
   if (!time || !button) return;
   const value = time.value;
-  button.textContent = value
-    ? value.replace("T", " ") + " UTC"
-    : "pick a time";
+  // the panel edits local time (like the init range button), so no zone tag
+  button.textContent = value ? value.replace("T", " ") : "pick a time";
 }
 
 function openSpectrumTimePanel() {
@@ -1695,7 +1693,7 @@ function showMetricNotice(text) {
 }
 
 async function runQuery() {
-  if (isSpectrum()) return loadSpectrum();
+  if (isPsd()) return loadSpectrum();
   const generation = ++queryGeneration;
   const host = $("#query-result");
   if (!$("#q-method").value) {

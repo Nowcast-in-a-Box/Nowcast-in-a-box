@@ -8,6 +8,7 @@ log-log axes, the observation a dashed grey reference line on every row.
 
 from __future__ import annotations
 
+import math
 from typing import Any, Sequence
 
 from .chart import _esc
@@ -43,8 +44,8 @@ def _log_range(values: Sequence[float]) -> tuple[float, float]:
     """A decade-friendly (lo, hi) that contains every value."""
     lo = min(values)
     hi = max(values)
-    lo = 10 ** float(int((__import__("math").log10(lo) if lo > 0 else 0)))
-    hi = 10 ** float(__import__("math").ceil(__import__("math").log10(hi) if hi > 0 else 1))
+    lo = 10 ** float(int((math.log10(lo) if lo > 0 else 0)))
+    hi = 10 ** float(math.ceil(math.log10(hi) if hi > 0 else 1))
     if hi / lo < 4:
         hi = hi * 10
     return lo, hi
@@ -78,7 +79,7 @@ def spectrum_svg(
         return failure(width)
 
     ylo, yhi = _log_range([p for p in all_p if p > 0])
-    log_kmin, log_kmax = __import__("math").log10(kmin), __import__("math").log10(kmax)
+    log_kmin, log_kmax = math.log10(kmin), math.log10(kmax)
 
     left, right, top0 = 52, 12, 26
     plot_w = width - left - right
@@ -89,11 +90,11 @@ def spectrum_svg(
     def x_at(kk: float) -> float:
         if log_kmax - log_kmin <= 0:
             return left + plot_w / 2
-        return left + (__import__("math").log10(kk) - log_kmin) / (log_kmax - log_kmin) * plot_w
+        return left + (math.log10(kk) - log_kmin) / (log_kmax - log_kmin) * plot_w
 
     def y_at(p: float) -> float:
-        t = (__import__("math").log10(p) - __import__("math").log10(ylo)) / (
-            __import__("math").log10(yhi) - __import__("math").log10(ylo)
+        t = (math.log10(p) - math.log10(ylo)) / (
+            math.log10(yhi) - math.log10(ylo)
         ) if p > 0 else 0.0
         return top + row_h - label_h - 8 - t * (row_h - label_h - 20)
 
@@ -106,20 +107,20 @@ def spectrum_svg(
         out.append(f'<rect x="{left}" y="{top}" width="{plot_w}" height="{row_h - label_h - 8}" fill="#fbfcfe"/>')
         out.append(f'<text x="{left}" y="{top - 5}" font-weight="600" fill="{INK}">{_esc(sp["label"])}</text>')
         # x ticks (decades), y ticks (decades)
-        for decade in range(int(__import__("math").floor(log_kmin)), int(__import__("math").ceil(log_kmax)) + 1):
+        for decade in range(int(math.floor(log_kmin)), int(math.ceil(log_kmax)) + 1):
             kk = 10.0 ** decade
             if kmin <= kk <= kmax:
                 x = x_at(kk)
                 out.append(f'<line x1="{x:.1f}" y1="{top}" x2="{x:.1f}" y2="{bottom}" stroke="{GRID}"/>')
                 out.append(f'<text x="{x:.1f}" y="{bottom + 12}" text-anchor="middle" fill="{MUTED}">{kk:g}</text>')
         for kk in (2.0, 5.0):
-            for m in range(int(__import__("math").floor(log_kmin)), int(__import__("math").ceil(log_kmax))):
+            for m in range(int(math.floor(log_kmin)), int(math.ceil(log_kmax))):
                 tick = kk * 10.0 ** m
                 if kmin < tick < kmax:
                     x = x_at(tick)
                     out.append(f'<line x1="{x:.1f}" y1="{top}" x2="{x:.1f}" y2="{bottom}" stroke="{GRID}" stroke-width="0.6"/>')
-        for decade in range(int(__import__("math").floor(__import__("math").log10(ylo))),
-                            int(__import__("math").ceil(__import__("math").log10(yhi))) + 1):
+        for decade in range(int(math.floor(math.log10(ylo))),
+                            int(math.ceil(math.log10(yhi))) + 1):
             p = 10.0 ** decade
             if ylo <= p <= yhi:
                 y = y_at(p)

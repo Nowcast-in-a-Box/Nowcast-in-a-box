@@ -222,6 +222,11 @@ class Store:
         twice per frame — a commit each would make a long pass spend most of
         its time on fsync. Inside this block commits are no-ops; the single
         real commit happens on exit.
+
+        Trade-off: the per-frame commit is also the crash checkpoint — a
+        process that dies mid-run loses at most the frame it was on. Batching
+        trades that granularity for speed, so it belongs to re-runnable bulk
+        backfills, not to the live runner.
         """
         self._batch += 1
         try:
