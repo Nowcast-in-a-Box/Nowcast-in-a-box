@@ -1460,7 +1460,7 @@ async function onMethodPicked() {
 }
 
 function isSpectrum() {
-  return ($("#q-method") || {}).value === "spectrum";
+  return ($("#q-method") || {}).value === "psd";
 }
 
 //: The spectrum view swaps the range-and-group form for a single time, a time
@@ -2029,7 +2029,7 @@ function renderMetricGroups() {
 //: screen the spectral scores belong to the spatial family — RALSD and the
 //: spectrum view sit next to FSS, because that is the family they mean. ROW_OF
 //: says which storage family shows up under which row.
-const FAMILY_ROWS = ["continuous", "yes_or_no", "spatial", "spectral"];
+const FAMILY_ROWS = ["continuous", "yes_or_no", "moments", "spatial", "spectral"];
 const ROW_OF = { spectral: "spatial" };
 
 function syncMethodChips() {

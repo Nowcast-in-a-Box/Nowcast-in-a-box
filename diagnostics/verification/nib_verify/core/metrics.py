@@ -113,6 +113,36 @@ def corr(T: float, MX: float, MY: float, SX: float, SY: float, SXY: float) -> fl
     return cov / math.sqrt(vx * vy)
 
 
+#: the dynamic range the stabilising constants are scaled to, in the ruler's
+#: unit. dBZ composites run about 0..70; the value is fixed so a stored SSIM can
+#: always be recomputed — the constants are part of the metric's meaning.
+SSIM_L = 70.0
+
+
+def ssim(T: float, MX: float, MY: float, SX: float, SY: float, SXY: float) -> float:
+    """Structural similarity (Wang et al. 2004) from the same six sums corr reads.
+
+    ``SSIM = (2 mx my + C1)(2 cov + C2) / (mx^2 + my^2 + C1)(vx + vy + C2)``
+    with ``C1 = (0.01 L)^2`` and ``C2 = (0.03 L)^2``.  The six sums are additive,
+    so a period answer is the SSIM of the merged statistics — the same trick that
+    makes every other metric here recomputable over any stored window.
+    """
+    if T <= 0:
+        return NAN
+    mx = MX / T
+    my = MY / T
+    cov = SXY / T - mx * my
+    vx = SX / T - mx * mx
+    vy = SY / T - my * my
+    c1 = (0.01 * SSIM_L) ** 2
+    c2 = (0.03 * SSIM_L) ** 2
+    num = (2 * mx * my + c1) * (2 * cov + c2)
+    den = (mx * mx + my * my + c1) * (vx + vy + c2)
+    if den <= 0:
+        return NAN
+    return num / den
+
+
 # ----------------------------------------------------------------------
 # spatial
 # ----------------------------------------------------------------------
@@ -193,10 +223,15 @@ REGISTRY: dict[str, MetricSpec] = {
       "ralsd": MetricSpec(
           "ralsd", "spectral", ("value",), lambda value: value, "Spectral distance"
       ),
-      # spectrum — a view, not a score: it has no aggregate and is answered
+      # psd — a view, not a score: it has no aggregate and is answered
       # by /api/spectrum rather than by the scores query.
-      "spectrum": MetricSpec(
-          "spectrum", "spectral", ("value",), lambda value: value, "Power spectrum", view=True
+      "psd": MetricSpec(
+          "psd", "spectral", ("value",), lambda value: value,
+          "Power spectral density", view=True
+      ),
+      # moments — ssim is another function of the same six sums corr reads
+      "ssim": MetricSpec(
+          "ssim", "moments", _MOM, ssim, "Structural similarity"
       ),
 }
 

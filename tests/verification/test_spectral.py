@@ -55,7 +55,7 @@ def test_spectral_spec_is_paramless():
     spec = spec_for("ralsd")
     assert spec.family == "spectral"
     assert not spec.needs_level and not spec.needs_window
-    assert spec_for("spectrum").view is True
+    assert spec_for("psd").view is True
 
 
 def test_query_aggregates_spectral_by_mean():
@@ -76,10 +76,10 @@ def test_query_aggregates_spectral_by_mean():
     assert rows[0]["n_valid"] == pytest.approx(220.0)  # samples still sum
 
 
-def test_spectrum_is_a_view_not_a_metric():
+def test_psd_is_a_view_not_a_metric():
     s = Store(":memory:")
     with pytest.raises(QueryError):
-        query_scores(s, None, method="spectrum", s={"group_id": "g1"})
+        query_scores(s, None, method="psd", s={"group_id": "g1"})
 
 
 def test_spectrum_payload_builds_subplots():
@@ -97,3 +97,29 @@ def test_spectrum_payload_builds_subplots():
     sub = payload["subplots"][0]
     assert any(c["kind"] == "obs" for c in sub["curves"])
     assert any(c["kind"] == "fcst" for c in sub["curves"])
+
+
+
+def test_ssim_reuses_moments_sums_and_equals_one_for_identical_fields():
+    from nib_verify.core.metrics import ssim
+    # identical field: mean 2, var 1 -> SSIM = 1
+    N = 100.0
+    assert ssim(N, 2 * N, 2 * N, 5 * N, 5 * N, 5 * N) == pytest.approx(1.0, abs=1e-6)
+
+
+def test_ssim_is_aggregated_by_sum_merging():
+    from nib_verify.core.metrics import ssim
+    from nib_verify.store.db import Store
+    from nib_verify.query.service import query_scores
+    s = Store(":memory:")
+    base = {"group_id": "g1", "member": "m1", "lead_minutes": 10}
+    s.upsert("moments", {**base, "init_time": "2026-01-01T00:00:00Z",
+                         "valid_time": "2026-01-01T00:10:00Z"},
+             {"T": 10.0, "MX": 20.0, "MY": 20.0, "SX": 50.0, "SY": 50.0, "SXY": 50.0})
+    s.upsert("moments", {**base, "init_time": "2026-01-01T01:00:00Z",
+                         "valid_time": "2026-01-01T01:10:00Z"},
+             {"T": 20.0, "MX": 40.0, "MY": 40.0, "SX": 100.0, "SY": 100.0, "SXY": 100.0})
+    s.commit()
+    rows = query_scores(s, None, method="ssim", s={"group_id": "g1"})["records"]
+    # merged statistics: T=30, mean 2, var 1 -> SSIM = 1
+    assert rows[0]["value"] == pytest.approx(1.0, abs=1e-6)
