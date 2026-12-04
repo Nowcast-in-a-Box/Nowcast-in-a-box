@@ -6,7 +6,7 @@
 > 状态：设计稿（待上游实现；接口标准以本文为准）
 >
 > 已确认决策：
-> - **D1**：新增 `spectral` 族（封闭名单 3 → 4，显示在 spatial 之后）✓
+> - **D1**：新增 `spectral` 族（封闭名单 3 → 4，存储块；**显示并入 Spatial 行**，与 FSS 并列，界面无 "Spectral" 字样）✓
 > - **D2**：`q_spectral` 时间聚合取 **AVG（均值）**，非 SUM ✓
 > - 功率谱视图：时间控件单选（仅点击 spectrum 时）；时间类型控件 init/valid，默认 valid；
 >   分组 预报/时效，默认时效；点其它指标恢复范围选择 ✓
@@ -20,12 +20,14 @@
 | RALSD 评分 | 标量指标，每 (member, init, lead) 一行 | 落库（方案 A：只存标量） |
 | 功率谱视图 | 曲线视图（双对数），单时刻实时计算 | 不落库 |
 
-两者属于同一显示分组（空间评分），但**族扩展后两者都是 `spectral` 族的方法**。
+两者属于同一显示分组（空间评分）。存储上新增 `spectral` 族（标量块），
+**显示上并入 `spatial` 行**（前端 ROW_OF 映射）：界面上只有一个"空间评分"
+行，FSS、RALSD、功率谱并列，不出现 "Spectral" 字样。
 
 ```
-族扩展（封闭名单 3 → 4）：
+存储族（封闭名单 3 → 4）：
   continuous / yes_or_no / spatial / moments
-  + spectral（新增，显示在 spatial 之后）
+  + spectral（新增，标量存储块；界面显示并入 Spatial 行）
 ```
 
 - `ralsd`：谱距离评分，无 level / half_window 参数（行为等同 RMSE）。
@@ -86,6 +88,8 @@ Family("spectral", "Spatial", ("value",), ("value",)),   # 无 level/window 键
   切换到谱图模式（调用 `/api/spectrum`），其它族/方法行为不变。
 - `needs_level` / `needs_window` 读块 → `spectral` 块无键 → 前端参数行为自动为
   "无等级、无窗口"（等同 RMSE），无需前端特判。
+- 前端显示：`spectral` 族的方法并入 `spatial` 行（`ROW_OF = {spectral: "spatial"}`），
+  与 FSS 并列；"no parameters" 文案也显示为 Spatial。
 
 ## 4. RALSD 计算口径（逐波数，无抽样）
 

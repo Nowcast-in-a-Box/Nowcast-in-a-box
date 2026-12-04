@@ -1455,10 +1455,12 @@ function syncSpectrumMode() {
 function renderSpectrumTimeType() {
   const pick = state.spectrumTimeType || "valid";
   mount($("#spectrum-time-type"), ["valid", "init"].map(kind => h("button", {
-    class: "chip", type: "button", text: kind === "valid" ? "valid time" : "init time",
+    class: "chip", type: "button", "data-type": kind, text: kind === "valid" ? "valid time" : "init time",
     "aria-pressed": String(pick === kind),
     onclick: () => { state.spectrumTimeType = kind; renderSpectrumTimeType(); loadSpectrum(); },
   })));
+  const label = $("#spectrum-time-label");
+  if (label) label.textContent = pick === "valid" ? "Valid time" : "Init time";
 }
 
 function spectrumParams() {
@@ -1510,7 +1512,7 @@ function renderParams(entry) {
   if (!entry) return mount(host);
   const shown = ["level", "half_window"].filter(k => state.picked[k] !== undefined);
   if (!shown.length) {
-    return mount(host, h("span", { class: "tiny muted" }, `${entry.family}: no parameters`));
+    return mount(host, h("span", { class: "tiny muted" }, `${familyLabel(ROW_OF[entry.family] || entry.family)}: no parameters`));
   }
   // Built as one list and mounted once. ``mount`` clears what it is given, so a
   // row mounted per turn of a loop leaves the last row and nothing else -- and a
@@ -1926,7 +1928,12 @@ function renderMetricGroups() {
 // Every metric as a button, one row per family. The select underneath stays and
 // keeps doing the work: a click sets its value and fires change, so nothing
 // downstream has to know that what is being clicked is no longer the select.
+//: rows shown on the review page. Storage families are one per block, but on
+//: screen the spectral scores belong to the spatial family — RALSD and the
+//: spectrum view sit next to FSS, because that is the family they mean. ROW_OF
+//: says which storage family shows up under which row.
 const FAMILY_ROWS = ["continuous", "yes_or_no", "spatial", "spectral"];
+const ROW_OF = { spectral: "spatial" };
 
 function syncMethodChips() {
   const select = $("#q-method");
@@ -1947,7 +1954,7 @@ function syncMethodChips() {
   }
   const available = ((state.selected || {}).metrics_available) || [];
   let rows = FAMILY_ROWS
-    .map(family => ({ family, items: available.filter(m => m.family === family) }))
+    .map(family => ({ family, items: available.filter(m => (ROW_OF[m.family] || m.family) === family) }))
     .filter(row => row.items.length);
   if (!rows.length && select.options.length) {
     rows = [{ family: "metrics", items: Array.from(select.options).map(o => ({ method: o.value, label: o.textContent })) }];
