@@ -1443,6 +1443,7 @@ function syncSpectrumMode() {
       const end = span ? new Date(span[1]) : new Date();
       time.value = localStamp(end);
     }
+    saySpectrumTime();
     renderSpectrumTimeType();
     if (host && host.dataset.loaded !== "1") loadSpectrum();
   } else {
@@ -1471,6 +1472,34 @@ function spectrumParams() {
   if (time) params.set("time", time);
   params.set("group_by", $("#spectrum-group").value);
   return params;
+}
+
+//: The spectrum time, chosen the way every other time on this page is chosen:
+//: a button that says what it is, a panel of segmented selects of our own, and
+//: the one OK button the browser's own picker never had. The value lives in a
+//: hidden field, exactly like the init range.
+function saySpectrumTime() {
+  const time = $("#spectrum-time");
+  const button = $("#btn-spectrum-time");
+  if (!time || !button) return;
+  const value = time.value;
+  button.textContent = value
+    ? value.replace("T", " ") + " UTC"
+    : "pick a time";
+}
+
+function openSpectrumTimePanel() {
+  buildSeg($("#spectrum-time-fields"), parts($("#spectrum-time").value));
+  const panel = $("#spectrum-time-panel");
+  if (panel) { panel.hidden = false; panel.scrollIntoView({ block: "nearest" }); }
+}
+
+function applySpectrumTime() {
+  $("#spectrum-time").value = stamp(panelParts($("#spectrum-time-fields")));
+  const panel = $("#spectrum-time-panel");
+  if (panel) panel.hidden = true;
+  saySpectrumTime();
+  loadSpectrum();
 }
 
 async function loadSpectrum() {
@@ -1830,7 +1859,8 @@ $("#q-axis").addEventListener("change", () => {
   if (state.lastQuery) runQuery(); else renderKindChips();
 });
   if ($("#spectrum-time")) $("#spectrum-time").addEventListener("change", () => { loadSpectrum(); });
-  if ($("#btn-spectrum-time-ok")) $("#btn-spectrum-time-ok").addEventListener("click", () => { loadSpectrum(); });
+  if ($("#btn-spectrum-time")) $("#btn-spectrum-time").addEventListener("click", openSpectrumTimePanel);
+  if ($("#btn-spectrum-time-ok")) $("#btn-spectrum-time-ok").addEventListener("click", applySpectrumTime);
   if ($("#spectrum-group")) $("#spectrum-group").addEventListener("change", () => { loadSpectrum(); });
   if ($("#btn-spectrum")) $("#btn-spectrum").addEventListener("click", () => { loadSpectrum(); });
 
