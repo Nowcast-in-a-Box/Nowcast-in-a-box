@@ -3,6 +3,8 @@ package handler
 import (
 	"github.com/Nowcast-in-a-Box/Nowcast-in-a-box/handler/internal/platform"
 
+	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 // localSettings is the small state the Hub saves on this computer. It lives
@@ -21,6 +24,8 @@ type localSettings struct {
 	// data source without an explicit entry; the next save writes DataRoots.
 	DataRoot      string            `json:"data_root,omitempty"`
 	DataRoots     map[string]string `json:"data_roots,omitempty"`
+	Runs          string            `json:"runs,omitempty"`
+	Orders        string            `json:"orders,omitempty"`
 	ImageOverride *string           `json:"image_override,omitempty"`
 	ImageSource   string            `json:"image_source,omitempty"`
 	ImageRegistry *string           `json:"image_registry,omitempty"`
@@ -164,6 +169,23 @@ func (c *Config) applySettings() error {
 			c.Paths.WeightSource = resolve(strings.TrimSpace(*settings.WeightSource))
 		}
 	}
+	for _, folder := range []struct {
+		saved, other string
+		target       *string
+	}{
+		{settings.Runs, c.Paths.Orders, &c.Paths.Runs}, {settings.Orders, c.Paths.Runs, &c.Paths.Orders},
+	} {
+		if folder.saved == "" {
+			continue
+		}
+		if err := validateOutputFolder(*c, folder.saved, folder.other); err != nil {
+			return err
+		}
+		*folder.target = folder.saved
+	}
+	if settings.Runs != "" && settings.Orders != "" && foldersOverlap(settings.Runs, settings.Orders) {
+		return fmt.Errorf("saved run and pipeline folders overlap")
+	}
 	return nil
 }
 
@@ -210,7 +232,7 @@ func (s *Server) knownReader(id string) bool {
 	return false
 }
 
-func settingsResponse(config Config, datasets []settingsDataset) map[string]any {
+func settingsResponse(config Config, datasets []settingsDataset, saved localSettings) map[string]any {
 	roots := make(map[string]string, len(config.DataRoots))
 	for id, root := range config.DataRoots {
 		roots[id] = root
@@ -225,12 +247,110 @@ func settingsResponse(config Config, datasets []settingsDataset) map[string]any 
 			roots[""] = config.DataRootFallback
 		}
 	}
-	return map[string]any{"datasets": datasets, "data_roots": roots, "image_override": config.Runtime.ImageOverride, "image_source": config.Runtime.ImageSource, "image_registry": config.Runtime.ImageRegistry, "image_mirror": config.Runtime.ImageMirror, "weight_source": config.Paths.WeightSource, "image_sources": []string{"official", "mirror", "auto"}}
+	runs, orders := config.Paths.Runs, config.Paths.Orders
+	if saved.Runs != "" {
+		runs = saved.Runs
+	}
+	if saved.Orders != "" {
+		orders = saved.Orders
+	}
+	return map[string]any{"runs": config.Paths.Runs, "orders": config.Paths.Orders, "next_runs": runs, "next_orders": orders, "network_mode": "none", "datasets": datasets, "data_roots": roots, "image_override": config.Runtime.ImageOverride, "image_source": config.Runtime.ImageSource, "image_registry": config.Runtime.ImageRegistry, "image_mirror": config.Runtime.ImageMirror, "weight_source": config.Paths.WeightSource, "image_sources": []string{"official", "mirror", "auto"}}
+}
+
+func (s *Server) handleInstalledImages(w http.ResponseWriter, r *http.Request) {
+	if err := s.resourceFailure(); err != nil {
+		runtimeError(w, 503, err)
+		return
+	}
+	resources, cfg := s.resources(), s.currentConfig()
+	catalog := map[string]bool{}
+	add := func(ref string) {
+		catalog[ref] = true
+		for _, prefix := range []string{cfg.Runtime.ImageRegistry, cfg.Runtime.ImageMirror, cfg.Runtime.ImageOverride} {
+			if prefix != "" {
+				catalog[qualifyImage(ref, prefix)] = true
+			}
+		}
+	}
+	for _, data := range resources.Data {
+		add(data.Container.Image)
+	}
+	for _, models := range resources.Models {
+		for _, model := range models {
+			add(model.Container.Image)
+		}
+	}
+	if resources.Diagnostics != nil {
+		add(resources.Diagnostics.Container.Image)
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+	defer cancel()
+	code, out, err := s.docker(ctx, "image", "ls", "--digests", "--format", "{{json .}}")
+	if err != nil || code != 0 {
+		runtimeError(w, 503, fmt.Errorf("installed images unavailable; check the configured Docker context"))
+		return
+	}
+	type installedImage struct {
+		Repository string `json:"repository"`
+		Tag        string `json:"tag,omitempty"`
+		Digest     string `json:"digest,omitempty"`
+		Version    string `json:"version,omitempty"`
+		Size       string `json:"size,omitempty"`
+	}
+	images := []installedImage{}
+	inspect := []string{"image", "inspect", "--format", `{{with .Config.Labels}}{{json (index . "org.opencontainers.image.version")}}{{else}}null{{end}}`, "--"}
+	decoder := json.NewDecoder(bytes.NewReader(out))
+	for {
+		var image installedImage
+		if err := decoder.Decode(&image); err == io.EOF {
+			break
+		} else if err != nil || image.Repository == "" {
+			runtimeError(w, 503, fmt.Errorf("Docker returned an unreadable image inventory"))
+			return
+		}
+		if !catalog[image.Repository+":"+image.Tag] && !catalog[image.Repository+"@"+image.Digest] {
+			continue
+		}
+		if image.Tag == "<none>" {
+			image.Tag = ""
+		}
+		if image.Digest == "<none>" {
+			image.Digest = ""
+		}
+		ref := image.Repository + ":" + image.Tag
+		if image.Digest != "" {
+			ref = image.Repository + "@" + image.Digest
+		}
+		inspect = append(inspect, ref)
+		images = append(images, image)
+	}
+	if len(images) > 0 {
+		// An image can disappear between listing and inspection. Keep its listed metadata.
+		if code, labels, err := s.docker(ctx, inspect...); code == 0 && err == nil {
+			versions := json.NewDecoder(bytes.NewReader(labels))
+			for i := range images {
+				if err := versions.Decode(&images[i].Version); err != nil {
+					break
+				}
+			}
+		}
+	}
+	writeJSON(w, 200, map[string]any{"images": images, "supported_spec": nil})
 }
 
 func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodGet {
-		writeJSON(w, 200, settingsResponse(s.currentConfig(), s.settingsDatasets()))
+		if r.URL.Query().Get("inspect") == "images" {
+			s.handleInstalledImages(w, r)
+			return
+		}
+		cfg := s.currentConfig()
+		saved, err := readSettings(cfg)
+		if err != nil {
+			runtimeError(w, 500, err)
+			return
+		}
+		writeJSON(w, 200, settingsResponse(cfg, s.settingsDatasets(), saved))
 		return
 	}
 	var update settingsUpdate
@@ -250,6 +370,8 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handlePickDataRoot(w http.ResponseWriter, r *http.Request) {
 	var update struct {
 		DataID string `json:"data_id"`
+		Folder string `json:"folder"`
+		Chosen string `json:"chosen"`
 	}
 	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 4096))
 	if err != nil {
@@ -271,30 +393,39 @@ func (s *Server) handlePickDataRoot(w http.ResponseWriter, r *http.Request) {
 	if update.DataID == "" {
 		update.DataID = r.URL.Query().Get("data_id")
 	}
-	if update.DataID == "" {
-		runtimeError(w, 400, fmt.Errorf("data_id is required"))
+	if (update.DataID == "") == (update.Folder == "") || (update.Folder != "" && update.Folder != "runs" && update.Folder != "orders") {
+		runtimeError(w, 400, fmt.Errorf("select a data_id or a folder (runs or orders)"))
 		return
 	}
-	pick := s.PickFolder
-	if pick == nil {
-		pick = platform.NativePickFolder
+	chosen := update.Chosen
+	if chosen == "" {
+		pick := s.PickFolder
+		if pick == nil {
+			pick = platform.NativePickFolder
+		}
+		var err error
+		chosen, err = pick()
+		if err != nil {
+			runtimeError(w, 409, err)
+			return
+		}
 	}
-	chosen, err := pick()
-	if err != nil {
-		runtimeError(w, 409, err)
+	if update.Folder != "" {
+		s.saveSettings(w, settingsUpdate{folder: update.Folder, chosen: chosen})
 		return
 	}
 	s.saveDataRoot(w, update.DataID, chosen)
 }
 
 type settingsUpdate struct {
-	DataID        string  `json:"data_id"`
-	DataRoot      *string `json:"data_root"`
-	ImageOverride *string `json:"image_override"`
-	ImageSource   *string `json:"image_source"`
-	ImageRegistry *string `json:"image_registry"`
-	ImageMirror   *string `json:"image_mirror"`
-	WeightSource  *string `json:"weight_source"`
+	folder, chosen string  // Output paths are validated after native or desktop selection.
+	DataID         string  `json:"data_id"`
+	DataRoot       *string `json:"data_root"`
+	ImageOverride  *string `json:"image_override"`
+	ImageSource    *string `json:"image_source"`
+	ImageRegistry  *string `json:"image_registry"`
+	ImageMirror    *string `json:"image_mirror"`
+	WeightSource   *string `json:"weight_source"`
 }
 
 func (s *Server) saveImageSource(w http.ResponseWriter, requested string) {
@@ -338,9 +469,87 @@ func (s *Server) lockSettings() (func(), error) {
 	return unlock, nil
 }
 
+// Output folders can later contain files removed by normal run/order operations.
+func foldersOverlap(a, b string) bool {
+	if a == "" || b == "" {
+		return false
+	}
+	a, b = canonicalPath(a), canonicalPath(b)
+	contains := func(root, path string) bool {
+		rootInfo, _ := os.Stat(root)
+		for {
+			if path == root {
+				return true
+			}
+			if info, err := os.Stat(path); err == nil && rootInfo != nil && os.SameFile(rootInfo, info) {
+				return true
+			}
+			parent := filepath.Dir(path)
+			if parent == path {
+				return false
+			}
+			path = parent
+		}
+	}
+	return contains(a, b) || contains(b, a)
+}
+
+func validateOutputFolder(cfg Config, path string, protected ...string) error {
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil || !validReaderRoot(path) || resolved != path {
+		return fmt.Errorf("output folder must be an existing absolute directory without symlink redirection: %s", path)
+	}
+	if info, err := os.Stat(path); err != nil || !info.IsDir() {
+		return fmt.Errorf("invalid output folder: %s", path)
+	}
+	state, err := localStateDir(cfg)
+	if err != nil {
+		return err
+	}
+	session, err := sessionDirectory(cfg)
+	if err != nil {
+		return err
+	}
+	protected = append(protected, state, session, cfg.Paths.Resources, cfg.Paths.Artifacts, cfg.Paths.WeightSource, cfg.DataRootFallback, cfg.Paths.DataRoot, os.Getenv("NIB_DATA_ROOT"))
+	for _, root := range cfg.DataRoots {
+		protected = append(protected, root)
+	}
+	for _, root := range protected {
+		if foldersOverlap(root, path) {
+			return fmt.Errorf("output folder overlaps a protected folder: %s", root)
+		}
+	}
+	return nil
+}
+
+func checkWritableFolder(path string, requireEmpty bool) error {
+	dir, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer dir.Close()
+	if requireEmpty {
+		if _, err := dir.Readdirnames(1); err != io.EOF {
+			if err != nil {
+				return err
+			}
+			return fmt.Errorf("choose an empty directory dedicated to saved pipelines")
+		}
+	}
+	probe, err := os.CreateTemp(path, ".nib-write-check-*")
+	if err != nil {
+		return fmt.Errorf("output folder is not writable: %w", err)
+	}
+	closeErr := probe.Close()
+	if err := os.Remove(probe.Name()); err != nil {
+		return err
+	}
+	return closeErr
+}
+
 func (s *Server) saveSettings(w http.ResponseWriter, update settingsUpdate) {
 	hasRoot := update.DataID != "" || update.DataRoot != nil
-	if !hasRoot && update.ImageSource == nil && update.ImageRegistry == nil && update.ImageMirror == nil && update.ImageOverride == nil && update.WeightSource == nil {
+	if update.folder == "" && !hasRoot && update.ImageSource == nil && update.ImageRegistry == nil && update.ImageMirror == nil && update.ImageOverride == nil && update.WeightSource == nil {
 		runtimeError(w, 400, fmt.Errorf("data_id and data_root, or runtime settings, are required"))
 		return
 	}
@@ -461,6 +670,41 @@ func (s *Server) saveSettings(w http.ResponseWriter, update settingsUpdate) {
 			cfg.Paths.WeightSource = filepath.Clean(value)
 		}
 	}
+	if update.folder != "" {
+		active, other, pendingOther, target := cfg.Paths.Runs, cfg.Paths.Orders, settings.Orders, &settings.Runs
+		if update.folder == "orders" {
+			active, other, pendingOther, target = cfg.Paths.Orders, cfg.Paths.Runs, settings.Runs, &settings.Orders
+		}
+		chosen, err := filepath.EvalSymlinks(update.chosen)
+		if err != nil || !validReaderRoot(chosen) {
+			runtimeError(w, 422, fmt.Errorf("choose an existing absolute folder"))
+			return
+		}
+		if chosen != canonicalPath(active) && chosen != *target {
+			if err := validateOutputFolder(cfg, chosen, other, pendingOther, active); err != nil {
+				runtimeError(w, 422, err)
+				return
+			}
+			if err := checkWritableFolder(chosen, update.folder == "orders"); err != nil {
+				runtimeError(w, 422, err)
+				return
+			}
+		}
+		if chosen != canonicalPath(active) || *target != "" {
+			// The original config folder may be inside the installation.
+			if chosen == canonicalPath(active) && validateOutputFolder(cfg, chosen, other, pendingOther) != nil {
+				*target = ""
+			} else {
+				*target = chosen
+			}
+		}
+	}
+	for _, root := range []string{cfg.Paths.Runs, cfg.Paths.Orders, settings.Runs, settings.Orders} {
+		if (hasRoot && foldersOverlap(*update.DataRoot, root)) || (update.WeightSource != nil && foldersOverlap(cfg.Paths.WeightSource, root)) {
+			runtimeError(w, 422, fmt.Errorf("input and output folders must be separate"))
+			return
+		}
+	}
 	if err := writeSettings(cfg, settings); err != nil {
 		runtimeError(w, 500, fmt.Errorf("save %s next to config.yaml: %w", settingsFileName, err))
 		return
@@ -473,5 +717,5 @@ func (s *Server) saveSettings(w http.ResponseWriter, update settingsUpdate) {
 	s.Config.Runtime.ImageOverride = cfg.Runtime.ImageOverride
 	s.Config.Paths.WeightSource = cfg.Paths.WeightSource
 	s.resourcesLoaded = false
-	writeJSON(w, 200, settingsResponse(cfg, datasets))
+	writeJSON(w, 200, settingsResponse(cfg, datasets, settings))
 }

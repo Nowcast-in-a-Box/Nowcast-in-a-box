@@ -99,7 +99,7 @@ func Main(args []string) int {
 	command, uri := "serve", ""
 	if len(args) > 0 {
 		switch args[0] {
-		case "serve", "serve-child", "start", "status", "stop", "restart", "connect", "uninstall":
+		case "desktop", "serve", "serve-child", "start", "status", "stop", "restart", "connect", "uninstall":
 			command, args = args[0], args[1:]
 		default:
 			if strings.HasPrefix(args[0], "nib://") {
@@ -148,8 +148,8 @@ func Main(args []string) int {
 		fmt.Fprintln(os.Stdout, "Handler stopped and local service registration removed; user data preserved")
 		return 0
 	}
-	if command == "serve" || command == "serve-child" {
-		return serve(cfg, release)
+	if command == "desktop" || command == "serve" || command == "serve-child" {
+		return serve(cfg, release, command == "desktop")
 	}
 	if command == "connect" {
 		origin, parseErr := ParseConnectURI(uri)
@@ -173,7 +173,7 @@ func Main(args []string) int {
 		needsStart, err = prepareStart(cfg)
 		if err == nil && needsStart {
 			if runtime.GOOS != "darwin" {
-				return serve(cfg, release)
+				return serve(cfg, release, false)
 			}
 			err = startBackground(cfg)
 		}
@@ -202,10 +202,13 @@ func Main(args []string) int {
 	return 1
 }
 
-func serve(cfg Config, release func()) int {
+func serve(cfg Config, release func(), desktopMode bool) int {
 	if cfg.Runtime.MaxConcurrentJobs < 0 {
 		fmt.Fprintln(os.Stderr, "error: runtime.max_concurrent_jobs must be positive")
 		return 1
+	}
+	if desktopMode {
+		return desktop(cfg, release)
 	}
 	needsStart, err := prepareStart(cfg)
 	if err == nil && !needsStart {
@@ -217,13 +220,20 @@ func serve(cfg Config, release func()) int {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		return 1
 	}
+	return serveOwned(cfg, release, false)
+}
+
+func serveOwned(cfg Config, release func(), desktop bool) int {
 	unlock, lockErr := singletonLock("running")
 	if lockErr != nil {
 		fmt.Fprintln(os.Stderr, lockErr)
 		return 1
 	}
 	defer unlock()
-	if err := registerInstall(cfg); err != nil {
+	var closeRequests <-chan struct{}
+	if desktop {
+		closeRequests = desktopInput(os.Stdin)
+	} else if err := registerInstall(cfg); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
@@ -236,8 +246,16 @@ func serve(cfg Config, release func()) int {
 	signal.Notify(signals, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer signal.Stop(signals)
 	srv := NewServer(cfg)
+	announce := true
 	for srv != nil {
-		srv, err = serveInstance(srv, digest, release, signals, srv.StartTriggers)
+		ready := func() {
+			release()
+			if announce {
+				fmt.Fprintf(os.Stdout, "console %s/\n", addressURL(cfg.Handler))
+			}
+		}
+		srv, err = serveInstance(srv, digest, ready, signals, closeRequests, srv.StartTriggers)
+		announce = !desktop
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "handler lifecycle failed: %v\n", err)
 			return 1
@@ -249,7 +267,7 @@ func serve(cfg Config, release func()) int {
 
 // serveInstance owns one generation; the caller retains the process singleton
 // lock across generations. Tests can supply background tasks without Docker.
-func serveInstance(srv *Server, digest string, ready func(), signals <-chan os.Signal, background ...func()) (next *Server, result error) {
+func serveInstance(srv *Server, digest string, ready func(), signals <-chan os.Signal, closeRequests <-chan struct{}, background ...func()) (next *Server, result error) {
 	cfg := srv.currentConfig()
 	defer srv.serviceCancel()
 	apiListener, err := net.Listen("tcp", net.JoinHostPort(cfg.Handler.Host, strconv.Itoa(cfg.Handler.Port)))
@@ -302,9 +320,22 @@ func serveInstance(srv *Server, digest string, ready func(), signals <-chan os.S
 	ready()
 	srv.note("handler ready at " + addressURL(cfg.Handler))
 	fmt.Fprintf(os.Stderr, "nib-handler %s ready on %s (config %s); results %s\n", Version, addressURL(cfg.Handler), sourceName(cfg), addressURL(cfg.Review))
-	fmt.Fprintf(os.Stdout, "console %s/\n", addressURL(cfg.Handler))
+	input := closeRequests
+	var retryEOF <-chan time.Time
 	for {
 		select {
+		case _, open := <-input:
+			err := srv.requestShutdown()
+			if !open {
+				input = nil
+				if err != nil {
+					retryEOF = time.After(time.Second)
+				}
+			} else if err != nil {
+				fmt.Fprintf(os.Stdout, "busy %.160s\n", strings.Join(strings.Fields(err.Error()), " "))
+			}
+		case <-retryEOF:
+			input = closeRequests
 		case sig := <-signals:
 			if err := srv.requestShutdown(); err != nil {
 				fmt.Fprintf(os.Stderr, "refusing shutdown on %s: %v\n", sig, err)

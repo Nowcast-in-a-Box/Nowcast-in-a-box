@@ -1,0 +1,101 @@
+name: Desktop installers
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            extension: dmg
+          - os: windows-latest
+            extension: exe
+          - os: ubuntu-latest
+            extension: AppImage
+    runs-on: ${{ matrix.os }}
+    env:
+      CGO_ENABLED: "0"
+    steps:
+      - uses: actions/checkout@v4
+        env:
+          # Preserve the original bytes covered by Atlas checksums on Windows.
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: core.autocrlf
+          GIT_CONFIG_VALUE_0: "false"
+        with:
+          submodules: recursive
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - name: Install desktop dependencies
+        working-directory: desktop
+        run: npm ci
+      - name: Test desktop
+        working-directory: desktop
+        run: npm test
+      - name: Build native handler and stage resources
+        shell: bash
+        run: |
+          bash scripts/build-handler.sh "bin/nib-handler$(go env GOEXE)"
+          bash scripts/package-resources.sh
+      - name: Smoke test native desktop window
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == "Linux" ]]; then
+            xvfb-run -a node desktop/test/smoke.cjs
+          else
+            node desktop/test/smoke.cjs
+          fi
+      - name: Build installer
+        working-directory: desktop
+        run: npm run dist
+      - name: Install and smoke test macOS app
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          mount_point="$(hdiutil attach -nobrowse -readonly desktop/dist/*.dmg | awk -F '\t' 'END{print $3}')"
+          test -n "$mount_point"
+          trap 'hdiutil detach "$mount_point" >/dev/null 2>&1 || true' EXIT
+          app_root="$(mktemp -d)"
+          cp -R "$mount_point/NiB Desktop.app" "$app_root/NiB Desktop.app"
+          hdiutil detach "$mount_point"
+          trap - EXIT
+          node desktop/test/installed-smoke.cjs "$app_root/NiB Desktop.app/Contents/MacOS/NiB Desktop" "$(pwd)/resources"
+      - name: Install and smoke test Windows app
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $installer = (Get-ChildItem desktop/dist/*.exe | Select-Object -First 1).FullName
+          Start-Process -FilePath $installer -ArgumentList '/S' -Wait
+          $app = Join-Path $env:LOCALAPPDATA 'Programs\nib-desktop\NiB Desktop.exe'
+          for ($attempt = 0; $attempt -lt 30 -and -not (Test-Path $app); $attempt++) { Start-Sleep -Seconds 1 }
+          if (-not (Test-Path $app)) { throw "Installed app not found: $app" }
+          node desktop/test/installed-smoke.cjs $app (Resolve-Path resources).Path
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Smoke test Linux AppImage
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          chmod +x desktop/dist/*.AppImage
+          appimage="$(echo desktop/dist/*.AppImage)"
+          APPIMAGE_EXTRACT_AND_RUN=1 node desktop/test/installed-smoke.cjs "$appimage" "$(pwd)/resources"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nib-desktop-${{ runner.os }}-${{ runner.arch }}
+          path: desktop/dist/*.${{ matrix.extension }}
+          if-no-files-found: error

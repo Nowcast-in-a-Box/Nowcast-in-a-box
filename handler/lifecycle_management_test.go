@@ -202,7 +202,7 @@ func TestLifecycleManagementListenerFailure(t *testing.T) {
 	defer listener.Close()
 	s.Config.Handler.Port = listener.Addr().(*net.TCPAddr).Port
 	ready := false
-	next, err := serveInstance(s, "test", func() { ready = true }, nil)
+	next, err := serveInstance(s, "test", func() { ready = true }, nil, nil)
 	if err == nil || next != nil || ready || s.serviceContext().Err() != context.Canceled {
 		t.Fatalf("listener failure silently accepted: %v", err)
 	}
@@ -254,7 +254,7 @@ func TestLifecycleManagementServeGenerations(t *testing.T) {
 		taskDone := make(chan struct{})
 		current := s
 		go func() {
-			next, err := serveInstance(current, "test-digest", func() { close(ready) }, nil, func() { <-current.serviceContext().Done(); close(taskDone) })
+			next, err := serveInstance(current, "test-digest", func() { close(ready) }, nil, nil, func() { <-current.serviceContext().Done(); close(taskDone) })
 			done <- outcome{next, err}
 		}()
 		select {

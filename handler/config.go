@@ -216,6 +216,11 @@ func (c *Config) applySettingsAndEnv() error {
 	}
 	if env := os.Getenv("NIB_DATA_ROOT"); env != "" {
 		c.DataRootFallback = env
+		for _, output := range []string{c.Paths.Runs, c.Paths.Orders} {
+			if foldersOverlap(env, output) {
+				return fmt.Errorf("output folder overlaps NIB_DATA_ROOT: %s", output)
+			}
+		}
 	}
 	if env := os.Getenv("NIB_IMAGE_OVERRIDE"); env != "" {
 		value, err := normalizeImagePrefix(env)

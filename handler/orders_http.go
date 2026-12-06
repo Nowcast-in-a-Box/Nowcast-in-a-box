@@ -22,7 +22,7 @@ type orderSummary struct {
 	DataID        string    `json:"data_id,omitempty"`
 	EventID       string    `json:"event_id,omitempty"`
 	StartTime     string    `json:"context_start_time,omitempty"`
-	Samples       int       `json:"samples,omitempty"`
+	Samples       int       `json:"samples"`
 	Models        []string  `json:"models,omitempty"`
 	Metrics       int       `json:"metrics,omitempty"`
 	Visualization bool      `json:"visualization,omitempty"`
@@ -69,7 +69,7 @@ func (s *Server) handleOrdersList(w http.ResponseWriter, r *http.Request) {
 			summary.CreatedAt = info.ModTime().UTC()
 		}
 		fallbackCreatedAt := summary.CreatedAt
-		_, request, raw, err := s.loadOrder(id)
+		_, request, raw, err := s.loadSavedOrder(id)
 		if err != nil {
 			summary.Error = err.Error()
 			summary.ReadOnly = true
@@ -171,7 +171,7 @@ func runPackageSummary(runsDir, id string) (orderSummary, bool) {
 }
 
 func (s *Server) handleOrderSave(w http.ResponseWriter, r *http.Request) {
-	order, request, revision, err := s.readOrderInput(w, r)
+	order, request, revision, err := s.decodeOrderInput(w, r, true)
 	if err != nil {
 		runtimeError(w, 422, err)
 		return
@@ -183,7 +183,7 @@ func (s *Server) handleOrderSave(w http.ResponseWriter, r *http.Request) {
 	}
 	s.ordersMu.Lock()
 	defer s.ordersMu.Unlock()
-	_, previous, previousRaw, readErr := s.loadOrder(id)
+	_, previous, previousRaw, readErr := s.loadSavedOrder(id)
 	status := http.StatusCreated
 	if readErr == nil {
 		if r.Method == "PATCH" && revision != previous.OrderRevision {
@@ -245,7 +245,7 @@ func (s *Server) handleOrderSave(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleOrder(w http.ResponseWriter, r *http.Request) {
-	order, request, raw, err := s.loadOrder(r.PathValue("package_id"))
+	order, request, raw, err := s.loadSavedOrder(r.PathValue("package_id"))
 	if err != nil {
 		runtimeError(w, 404, err)
 		return
@@ -263,7 +263,7 @@ func (s *Server) handleOrderDelete(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("package_id")
 	s.ordersMu.Lock()
 	defer s.ordersMu.Unlock()
-	if _, _, _, err := s.loadOrder(id); err != nil {
+	if _, _, _, err := s.loadSavedOrder(id); err != nil {
 		runtimeError(w, 404, err)
 		return
 	}
@@ -286,7 +286,7 @@ func (s *Server) handleOrderDelete(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleOrderValidate(w http.ResponseWriter, r *http.Request) {
-	order, request, _, err := s.readOrderInput(w, r)
+	order, request, _, err := s.decodeOrderInput(w, r, true)
 	if err != nil {
 		runtimeError(w, 422, err)
 		return
@@ -310,6 +310,10 @@ func orderDetail(order Order, request RuntimeRequest, raw []byte) any {
 }
 
 func (s *Server) readOrderInput(w http.ResponseWriter, r *http.Request) (Order, RuntimeRequest, string, error) {
+	return s.decodeOrderInput(w, r, false)
+}
+
+func (s *Server) decodeOrderInput(w http.ResponseWriter, r *http.Request, allowPipeline bool) (Order, RuntimeRequest, string, error) {
 	var input struct {
 		YAML     *string `json:"yaml"`
 		Order    *Order  `json:"order"`
@@ -326,18 +330,26 @@ func (s *Server) readOrderInput(w http.ResponseWriter, r *http.Request) (Order, 
 	if (input.YAML == nil) == (input.Order == nil) {
 		return Order{}, RuntimeRequest{}, "", fmt.Errorf("provide either yaml or order; ZIP packages are no longer accepted")
 	}
-	var order Order
-	var request RuntimeRequest
-	var err error
 	if input.YAML != nil {
-		order, request, err = ParseOrder([]byte(*input.YAML), s.Resources, s.Config.Runtime.MaxBatchSamples)
-	} else {
-		order, request, err = orders.Normalize(*input.Order, s.Resources, s.Config.Runtime.MaxBatchSamples)
+		order, err := orders.Decode([]byte(*input.YAML))
+		if err != nil {
+			return Order{}, RuntimeRequest{}, "", err
+		}
+		input.Order = &order
 	}
+	order, request, err := s.normalizeDefinition(*input.Order, allowPipeline)
 	return order, request, input.Revision, err
 }
 
 func (s *Server) loadOrder(id string) (Order, RuntimeRequest, []byte, error) {
+	return s.loadDefinition(id, false)
+}
+
+func (s *Server) loadSavedOrder(id string) (Order, RuntimeRequest, []byte, error) {
+	return s.loadDefinition(id, true)
+}
+
+func (s *Server) loadDefinition(id string, allowPipeline bool) (Order, RuntimeRequest, []byte, error) {
 	if !orders.ValidID(id) || id != strings.ToLower(id) {
 		return Order{}, RuntimeRequest{}, nil, fmt.Errorf("invalid order_id")
 	}
@@ -353,7 +365,11 @@ func (s *Server) loadOrder(id string) (Order, RuntimeRequest, []byte, error) {
 	if err != nil {
 		return Order{}, RuntimeRequest{}, nil, err
 	}
-	order, request, err := ParseOrder(raw, s.Resources, s.Config.Runtime.MaxBatchSamples)
+	order, err := orders.Decode(raw)
+	if err != nil {
+		return Order{}, RuntimeRequest{}, raw, err
+	}
+	order, request, err := s.normalizeDefinition(order, allowPipeline)
 	if err == nil && order.OrderID != id {
 		err = fmt.Errorf("order_id does not match its filename")
 	}
@@ -362,7 +378,9 @@ func (s *Server) loadOrder(id string) (Order, RuntimeRequest, []byte, error) {
 
 func (s *Server) handleOrderRun(w http.ResponseWriter, r *http.Request) {
 	var input struct {
-		Revision string `json:"revision"`
+		EventID      *string  `json:"event_id"`
+		SampleStarts []string `json:"sample_starts"`
+		Revision     string   `json:"revision"`
 	}
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
 	decoder.DisallowUnknownFields()
@@ -375,7 +393,7 @@ func (s *Server) handleOrderRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.ordersMu.Lock()
-	order, request, _, err := s.loadOrder(r.PathValue("package_id"))
+	order, request, _, err := s.loadSavedOrder(r.PathValue("package_id"))
 	s.ordersMu.Unlock()
 	if err != nil {
 		runtimeError(w, 404, fmt.Errorf("saved YAML order unavailable (legacy history is read-only): %w", err))
@@ -384,6 +402,15 @@ func (s *Server) handleOrderRun(w http.ResponseWriter, r *http.Request) {
 	if input.Revision != "" && input.Revision != request.OrderRevision {
 		runtimeError(w, 409, fmt.Errorf("order changed; reload before starting"))
 		return
+	}
+	if order.SchemaVersion == pipelineSchema {
+		order.SchemaVersion = orders.Schema
+	}
+	if input.EventID != nil {
+		order.EventID = *input.EventID
+	}
+	if input.SampleStarts != nil {
+		order.SampleStarts = input.SampleStarts
 	}
 	job, status, err := s.admitOrder(order, request.OrderRevision, r.Header.Get("Idempotency-Key"), "")
 	if err != nil {

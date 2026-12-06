@@ -13,8 +13,7 @@ func NativePickFolder() (string, error) {
 	case "darwin":
 		command = exec.Command("osascript", "-e", `POSIX path of (choose folder with prompt "Choose the local data directory")`)
 	case "windows":
-		// shortcut: this dialog needs an interactive desktop, upgrade if a service host must choose folders.
-		command = exec.Command("powershell", "-NoProfile", "-STA", "-Command", `Add-Type -AssemblyName System.Windows.Forms; $dialog = New-Object System.Windows.Forms.FolderBrowserDialog; $dialog.Description = 'Choose the local data directory'; if ($dialog.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { exit 1 }; Write-Output $dialog.SelectedPath`)
+		command = windowsPickCommand()
 	default:
 		command = exec.Command("zenity", "--file-selection", "--directory", "--title=Choose the local data directory")
 	}
@@ -30,4 +29,9 @@ func NativePickFolder() (string, error) {
 		return "", fmt.Errorf("folder selection was canceled")
 	}
 	return path, nil
+}
+
+func windowsPickCommand() *exec.Cmd {
+	// shortcut: this dialog needs an interactive desktop, upgrade if a service host must choose folders.
+	return exec.Command("powershell", "-NoProfile", "-STA", "-Command", `[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); Add-Type -AssemblyName System.Windows.Forms; $dialog = New-Object System.Windows.Forms.FolderBrowserDialog; $dialog.Description = 'Choose the local data directory'; if ($dialog.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { exit 1 }; Write-Output $dialog.SelectedPath`)
 }

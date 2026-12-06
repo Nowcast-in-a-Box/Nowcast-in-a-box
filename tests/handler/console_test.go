@@ -75,7 +75,7 @@ func TestConsolePageServedWithSessionToken(t *testing.T) {
 	if !strings.Contains(body, "NiB local console") || !strings.Contains(body, `const TOKEN = "token";`) {
 		t.Fatal("console page is missing its marker or the injected token")
 	}
-	for _, route := range []string{"dashboard", "settings", "orders", "triggers"} {
+	for _, route := range []string{"pipelines", "execution", "visualization", "settings"} {
 		if !strings.Contains(body, `class="nav-item" href="#`+route+`"`) {
 			t.Errorf("missing navigation for %s", route)
 		}

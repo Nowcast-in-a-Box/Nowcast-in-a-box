@@ -279,7 +279,7 @@
   summary { cursor: pointer; padding: 10px 0; font-weight: 500; }
   @media (max-width: 680px) { .field input, .field select, .field textarea { font-size: 16px; } }
   main > section { display:none; }
-  body[data-page="dashboard"] #dashboard-view, body[data-page="settings"] #management, body[data-page="orders"] :is(#orders-view,#import,#runs), body[data-page="triggers"] #triggers-view { display:block; }
+  body[data-page="execution"] :is(#dashboard-view,#runs), body[data-page="settings"] #management, body[data-page="pipelines"] :is(#orders-view,#import), body[data-page="visualization"] #visualization-view, body[data-page="triggers"] #triggers-view { display:block; }
   #triggers-view { margin-top: 0; }
   [hidden] { display:none !important; }
   #status-chip:not(.runtime-status--disconnected) { display:none; }
@@ -611,14 +611,14 @@
     <nav aria-label="Main navigation">
       <div class="nav-section">
         <p class="nav-section-title">Operations</p>
-        <a class="nav-item" href="#dashboard" title="Dashboard" aria-label="Dashboard"><span class="ui-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3h7v8H3zM14 3h7v4h-7zM3 15h7v6H3zM14 11h7v10h-7z"/></svg></span><span class="nav-label">Dashboard</span></a>
-        <a class="nav-item" href="#orders" title="Orders" aria-label="Orders">
+        <a class="nav-item" href="#pipelines" title="Pipelines" aria-label="Pipelines">
           <span class="ui-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2"/><path d="M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-10"/><path d="M10 12l4 0"/></svg></span>
-          <span class="nav-label">Orders</span> <span class="nav-count" id="nav-order-count" hidden>0</span>
+          <span class="nav-label">Pipelines</span> <span class="nav-count" id="nav-order-count" hidden>0</span>
         </a>
-        <a class="nav-item" href="#triggers" title="Triggers" aria-label="Triggers">
-          <span class="ui-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m13 2-10 12h8l-1 8 11-13h-8l1-7z"/></svg></span>
-          <span class="nav-label">Triggers</span> <span class="nav-count" id="nav-trigger-count" hidden>0</span>
+        <a class="nav-item" href="#execution" title="Execution" aria-label="Execution"><span class="ui-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3h7v8H3zM14 3h7v4h-7zM3 15h7v6H3zM14 11h7v10h-7z"/></svg></span><span class="nav-label">Execution</span></a>
+        <a class="nav-item" href="#visualization" title="Visualization" aria-label="Visualization">
+          <span class="ui-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 4h18v16H3zM3 16l5-6 4 4 3-3 6 7"/></svg></span>
+          <span class="nav-label">Visualization</span>
         </a>
       </div>
       <div class="nav-section">
@@ -632,7 +632,7 @@
   <div class="app-shell">
     <header class="topbar">
       <div class="title-group">
-        <h1 id="page-title" tabindex="-1">Dashboard</h1>
+        <h1 id="page-title" tabindex="-1">Pipelines</h1>
         <p id="status-detail" aria-live="polite">checking handler…</p>
       </div>
       <div class="topbar-actions">
@@ -657,6 +657,14 @@
             <div class="overview-copy"><span>Handler version</span><strong id="dash-version" class="overview-value">Checking…</strong><small>Installed binary</small></div>
           </article>
         </div>
+        <section class="panel"><h2>Start a pipeline</h2>
+          <form id="execution-form"><div class="parameter-grid">
+            <label class="field">Saved pipeline<select id="execution-pipeline" required><option value="">Choose a pipeline</option></select></label>
+            <label class="field">Event ID<input id="execution-event" required autocomplete="off"></label>
+            <label class="field field-wide">Sample starts (UTC)<textarea id="execution-starts" required placeholder="One RFC 3339 timestamp per line"></textarea></label>
+          </div><p class="field-hint">Use the actual event and window starts from your dataset. For CMA radar, the event is the first UTC date as YYYYMMDD. Changes apply to this run only.</p>
+          <button id="execution-start" class="primary" disabled>Start new run</button><p id="execution-status" role="status"></p></form>
+        </section>
         <div id="dashboard-error" role="status"></div>
         <div id="dashboard-activity" class="dashboard-columns" hidden>
           <section class="panel dashboard-panel" aria-labelledby="current-work-title">
@@ -671,13 +679,13 @@
         <section id="first-run" class="first-run-card" hidden>
           <span class="first-run-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18M3 12h18"/></svg></span>
           <div><h2>No runs yet</h2><p>Set the local dataset folder, then create or import an order to start inference.</p></div>
-          <div class="first-actions"><a class="primary" href="#settings/datasets">Set dataset folders</a><a class="secondary" href="#orders">Open orders</a></div>
+          <div class="first-actions"><a class="primary" href="#settings/datasets">Set dataset folders</a><a class="secondary" href="#pipelines">Open orders</a></div>
         </section>
         <section class="panel quick-actions" aria-labelledby="quick-actions-title">
           <div class="section-heading"><h2 id="quick-actions-title">Quick actions</h2></div>
           <div class="quick-grid">
             <a class="quick-action" href="#settings/datasets"><span class="quick-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h18M3 12h18M3 17h18"/></svg></span><span class="quick-copy"><strong>Dataset folders</strong><small>Point the handler at local observation data.</small></span><span class="quick-arrow" aria-hidden="true">→</span></a>
-            <a class="quick-action" href="#orders/new"><span class="quick-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2 2 2 0 0 1-2 2H5a2 2 0 0 1-2-2M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8M10 12h4"/></svg></span><span class="quick-copy"><strong>Create an order</strong><small>Choose inputs, models and diagnostics.</small></span><span class="quick-arrow" aria-hidden="true">→</span></a>
+            <a class="quick-action" href="#pipelines/new"><span class="quick-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2 2 2 0 0 1-2 2H5a2 2 0 0 1-2-2M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8M10 12h4"/></svg></span><span class="quick-copy"><strong>Create an order</strong><small>Choose inputs, models and diagnostics.</small></span><span class="quick-arrow" aria-hidden="true">→</span></a>
             <a class="quick-action" href="#triggers/new"><span class="quick-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m13 2-10 12h8l-1 8 11-13h-8l1-7z"/></svg></span><span class="quick-copy"><strong>Automate a run</strong><small>Run a saved order when new data arrives.</small></span><span class="quick-arrow" aria-hidden="true">→</span></a>
           </div>
         </section>
@@ -690,10 +698,22 @@
             <form id="image-settings-form">
               <fieldset id="image-settings-fields" disabled><legend class="sr-only">Container image source</legend><div class="parameter-grid">
                 <label class="field"><span>Source policy</span><select id="image-source"><option value="official">Official registry</option><option value="mirror">Mirror</option><option value="auto">Automatic fallback</option></select></label>
+                <label class="field"><span>Official registry</span><input id="settings-registry" autocomplete="off" spellcheck="false"></label>
+                <label class="field"><span>Mirror registry</span><input id="settings-mirror" autocomplete="off" spellcheck="false"></label>
                 <label class="field"><span>Registry override (optional)</span><input id="image-override" autocomplete="off" spellcheck="false"></label>
               </div><p class="priority-strip"><span>Pull order</span><output id="image-priority" for="image-source image-override"></output></p>
               <div class="form-actions editor-actions"><button class="secondary" type="submit">Save image settings</button><span id="image-settings-status" role="status"></span></div></fieldset>
             </form>
+            <p><strong>Runtime network: none (read-only policy).</strong> Inference and diagnostics jobs run without network access. Image preparation can contact the selected registry.</p>
+            <button id="inspect-images" type="button" class="secondary">List installed NiB images</button>
+            <p id="settings-inventory-status" role="status">Installed images have not been checked.</p><ul id="settings-inventory"></ul>
+          </section>
+          <section class="panel settings-section" aria-labelledby="output-settings-title">
+            <div class="section-heading"><div><h2 id="output-settings-title">Run and pipeline folders</h2><p class="section-copy">Choose a run folder or an empty pipeline folder for future output. Restart the Handler to use it. Existing files are not moved or deleted; runs and pipelines in the previous folder will no longer be listed. Triggers need their saved pipeline to run.</p></div></div>
+            <fieldset id="output-settings-fields" disabled><legend class="sr-only">Output folders</legend>
+              <p>Runs: <code id="settings-runs"></code></p><button class="secondary" type="button" id="pick-runs">Choose run folder</button>
+              <p>Pipelines (saved orders): <code id="settings-orders"></code></p><button class="secondary" type="button" id="pick-orders">Choose pipeline folder</button>
+            </fieldset><p id="output-settings-status" role="status"></p>
           </section>
           <section class="panel settings-section" aria-labelledby="data-settings-title">
             <div class="section-heading"><div><h2 id="data-settings-title" tabindex="-1">Dataset folders</h2><p class="section-copy">Map each dataset to its local observation directory. Clearing a folder removes the association; files stay on this machine.</p></div></div>
@@ -744,7 +764,8 @@
             <legend>Inference inputs</legend>
             <div class="parameter-grid">
               <div class="field"><label for="order-id">Order ID</label><input id="order-id" required pattern="[a-z0-9][a-z0-9._\-]{0,127}" autocomplete="off"><span class="field-hint">Lowercase letters, digits, dot, underscore and dash. Unique on this machine.</span></div>
-              <div class="field"><label for="order-data">Data source</label><select id="order-data" required></select><span class="field-hint" id="data-hint">Fixed for an imported or saved order.</span></div>
+              <div class="field"><label for="order-data">Data source</label><select id="order-data" required></select><span class="field-hint">Changing dataset resets model, diagnostic and window choices.</span></div>
+              <label class="field"><span>Runtime inputs</span><span><input type="checkbox" id="defer-windows"> Choose event and times on Execution</span></label>
               <div class="field"><label for="order-event">Event</label><select id="order-event" required></select><span class="field-hint" id="event-hint">Dates come from the local dataset.</span></div>
               <div class="field field-wide">
                 <div class="field-label-row"><label id="sample-start-label" for="order-starts">Sample windows (UTC)</label><span class="field-meta" id="sample-count"></span></div>
@@ -752,12 +773,11 @@
                 <span class="field-hint" id="sample-hint">Choose one or more runnable windows from the local dataset.</span>
               </div>
             </div>
-            <fieldset id="order-models"><legend>Inference models</legend><div class="choice-list"></div><p class="field-hint">Models come from the imported Hub selection. Use Hub to add or remove one.</p></fieldset>
+            <fieldset id="order-models"><legend>Inference models</legend><div class="choice-list"></div><p class="field-hint" id="model-pairings"></p></fieldset>
             <fieldset id="order-region" hidden><legend>Region centre</legend><div class="parameter-grid">
               <div class="field"><label for="order-lon">Longitude (°E)</label><input id="order-lon" type="number" step="any"></div>
               <div class="field"><label for="order-lat">Latitude (°N)</label><input id="order-lat" type="number" step="any"></div>
             </div><p class="muted" id="region-hint"></p></fieldset>
-            <fieldset><legend>Model parameters</legend><div class="parameter-grid" id="order-fixed"></div><p class="field-hint">Fixed by the model contract. Not editable for this order.</p></fieldset>
             <div class="diagnostics-heading"><h3>Diagnostics</h3><p class="muted">Optional post-processing. Each diagnostic uses only this order's inference models.</p></div>
             <div id="order-diagnostics"></div>
           </fieldset>
@@ -765,7 +785,7 @@
           <div id="editor-error" role="status"></div>
           <p id="preflight-status" role="status">Readiness not checked. Every start also runs backend checks.</p><div id="preflight-checks"></div>
           <fieldset class="order-action-group"><legend>Saved order</legend><div class="form-actions editor-actions">
-            <button id="start-selected" class="secondary" type="button" disabled>Start new run</button>
+            <button id="start-selected" class="secondary" type="button" disabled>Configure run</button>
             <button id="export-order" class="secondary" type="button" disabled>Export saved YAML</button>
           </div></fieldset>
           </div>
@@ -781,6 +801,7 @@
         <div class="section-heading">
           <h2>Saved orders</h2>
           <span class="heading-note" id="orders-note"></span>
+          <a href="#triggers">Manage triggers <span id="nav-trigger-count" hidden></span></a>
         </div>
         <div id="orders-error"></div>
         <div id="orders-docker" hidden></div>
@@ -797,7 +818,7 @@
           <h2>Saved triggers</h2><span class="heading-note" id="triggers-note"></span>
           <button class="primary" type="button" id="new-trigger" data-icon="add" disabled>New trigger</button>
         </div>
-        <p id="trigger-no-orders" hidden><a href="#orders/new">Create a saved order</a> to add a trigger.</p>
+        <p id="trigger-no-orders" hidden><a href="#pipelines/new">Create a saved order</a> to add a trigger.</p>
         <div id="triggers-error"></div>
         <dialog class="panel editor-dialog trigger-dialog" id="trigger-dialog" aria-labelledby="trigger-form-title">
           <div class="dialog-head"><h3 id="trigger-form-title">New trigger</h3><button id="trigger-close" class="secondary table-button" type="button">Close</button></div>
@@ -855,6 +876,17 @@
           </table>
         </div>
         <div id="triggers-empty" hidden></div>
+      </section>
+
+      <section class="panel" id="visualization-view" aria-label="Diagnostic reports">
+        <h2>Diagnostic reports</h2>
+        <div class="form-actions">
+          <label>Pipeline <select id="report-pipeline"><option value="">Choose a pipeline</option></select></label>
+          <label>Run (reference time) <select id="report-run" disabled><option value="">Choose a run</option></select></label>
+        </div>
+        <div class="form-actions paging" aria-label="Report run pages"><button id="report-prev" class="secondary" type="button" disabled>Previous</button><span id="report-page" role="status"></span><button id="report-next" class="secondary" type="button" disabled>Next</button></div>
+        <p id="report-spec"></p>
+        <p id="report-selection" role="status">Choose a pipeline to see its runs.</p>
       </section>
 
       <section class="panel" id="runs" aria-label="Recent runs">
@@ -1052,6 +1084,11 @@ function orderMeta(label, value) {
 }
 function paintOrders() {
   const savedOrders = ordersCache.filter(order => order.source === "saved");
+  const select = $("execution-pipeline"), previous = select.value;
+  const prompt = el("option", "Choose a pipeline"); prompt.value = "";
+  select.replaceChildren(prompt, ...savedOrders.filter(row => !row.error && !row.read_only).map(row => el("option", row.order_id)));
+  select.value = previous;
+  if (previous && !select.value) void loadExecutionOrder("");
   const ids = new Set(ordersCache.map(order => order.order_id || order.package_id).filter(Boolean));
   if (runOrderFilter) ids.add(runOrderFilter);
   const all = el("option", "All runs"); all.value = "";
@@ -1083,7 +1120,7 @@ function paintOrders() {
       meta.append(
         orderMeta("Data", [order.data_id, order.event_id].filter(Boolean).join(" · ")),
         orderMeta("Models", (order.models || []).join(", ") || "none"),
-        orderMeta("Samples", order.samples)
+        orderMeta("Samples", order.samples || "Choose on Execution")
       );
     }
     main.append(meta);
@@ -1095,11 +1132,15 @@ function paintOrders() {
     if (!order.read_only && !order.error) {
       const remove = el("button", "Delete"); remove.className = "secondary table-button delete-order"; remove.type = "button";
       remove.addEventListener("click", () => deleteOrder(order, remove));
-      const start = el("button", "Start new run"); start.className = "primary table-button"; start.type = "button";
-      start.addEventListener("click", () => startOrder(order, start));
+      const start = el("button", "Configure run"); start.className = "primary table-button"; start.type = "button";
+      start.addEventListener("click", () => configureRun(order.order_id));
+      const clone = el("button", "Clone"); clone.type = "button"; clone.className = "secondary table-button";
+      clone.onclick = () => openOrder(order, true);
       const trigger = el("button", "Add trigger"); trigger.className = "secondary table-button"; trigger.type = "button";
       trigger.onclick = () => { location.hash = "#triggers"; openTriggerForm(order.package_id); };
-      actions.append(start, trigger, remove);
+      actions.append(clone, start);
+      if (order.samples) actions.append(trigger);
+      actions.append(remove);
     }
     card.append(main, actions);
     rows.push(card);
@@ -1158,13 +1199,13 @@ async function loadRuns() {
         if (report) {
           const link = el("a", "Results");
           link.className = "row-link";
-          link.href = "/v1/runs/" + encodeURIComponent(run.id) + "/files/" + report.split("/").map(encodeURIComponent).join("/");
-          link.target = "_blank"; link.rel = "noopener"; link.title = "Run report: metrics, coverage and data arrival";
+          link.href = currentPage === "visualization" ? reportURL(run.id, report) : "#visualization/run/" + encodeURIComponent(run.id);
+          link.title = "Run report: metrics, coverage and data arrival";
           link.append(icon(ARROW));
           actions.append(link);
         }
         const inspect = el("a", "Details"); inspect.className = "secondary table-button";
-        inspect.href = "#orders/run/" + encodeURIComponent(run.id);
+        inspect.href = "#execution/run/" + encodeURIComponent(run.id);
         inspect.addEventListener("click", () => { if (location.hash === inspect.hash) $("run-title").focus(); });
         inspect.title = "Frozen configuration, diagnostics and operation history";
         actions.append(inspect);
@@ -1184,7 +1225,7 @@ async function loadRuns() {
   paint("runs-body", "runs-wrap", "runs-empty", rows, (() => {
     const block = el("div"); block.className = "state-block";
     const title = el("span", "No runs yet."); title.className = "empty-title";
-    block.append(title, el("span", "Start a saved order above; runs appear here."));
+    block.append(title, el("span", "Start a saved order in Pipelines to see it here."));
     return block;
   })());
   // Repainting must not close an open log: re-insert it under its run.
@@ -1370,6 +1411,77 @@ function reportEntry(run) {
   return entry;
 }
 
+function reportURL(id, entry) {
+  return "/v1/runs/" + encodeURIComponent(id) + "/files/" + entry.split("/").map(encodeURIComponent).join("/");
+}
+
+let reportOffset = 0;
+let reportGeneration = 0;
+
+async function showReportSelection() {
+  const generation = ++reportGeneration;
+  const hash = location.hash;
+  const stale = () => generation !== reportGeneration || location.hash !== hash;
+  const pipeline = $("report-pipeline"), picker = $("report-run"), selection = $("report-selection");
+  const match = /^#visualization\/run\/([a-zA-Z0-9_-]+)$/.exec(hash);
+  picker.replaceChildren(new Option("Choose a run", ""));
+  picker.disabled = true;
+  $("report-next").disabled = $("report-prev").disabled = true;
+  $("report-page").textContent = $("report-spec").textContent = "";
+  selection.textContent = "Loading diagnostic reports…";
+  try {
+    const [catalog, selected] = await Promise.all([api("/v1/orders"), match ? api("/v1/runs/" + match[1]) : null]);
+    if (stale()) return;
+    const pipelineId = selected ? selected.job?.request?.order_id || selected.order?.order_id || "" : pipeline.value;
+    const ids = new Set(catalog.orders.map(order => order.order_id || order.package_id).filter(Boolean));
+    if (pipelineId) ids.add(pipelineId);
+    pipeline.replaceChildren(new Option("Choose a pipeline", ""), ...Array.from(ids).sort().map(id => new Option(id, id)));
+    pipeline.value = pipelineId;
+    if (!pipelineId && !selected) {
+      selection.textContent = ids.size ? "Choose a pipeline to see its runs." : "No pipelines yet.";
+      return;
+    }
+    const query = new URLSearchParams({order_id: pipelineId, offset: String(reportOffset), limit: String(runPageSize)});
+    const page = pipelineId ? await api("/v1/runs?" + query) : {runs: [], total: 0};
+    if (stale()) return;
+    const runs = page.runs;
+    $("report-prev").disabled = reportOffset === 0;
+    $("report-next").disabled = reportOffset + runs.length >= page.total;
+    $("report-page").textContent = runs.length ? `${reportOffset + 1}–${reportOffset + runs.length} of ${page.total}` : "";
+    const choices = selected && !runs.some(run => run.id === selected.id) ? [selected, ...runs] : runs;
+    for (const run of choices) picker.add(new Option(`${run.sample?.init_time || "Reference time unavailable"} · ${run.id}`, run.id));
+    picker.disabled = !choices.length;
+    if (!selected) {
+      selection.textContent = runs.length ? "Choose a run to see its report." : "No runs on this page.";
+      return;
+    }
+    picker.value = selected.id;
+    const version = selected.sample?.provenance?.validated_spec_version;
+    $("report-spec").textContent = (selected.data?.id || "Dataset") + " · Validated spec version: " + (typeof version === "string" && version.trim() || "unavailable");
+    const entry = reportEntry(selected);
+    if (!entry) { selection.textContent = "No completed report for " + selected.id + "."; return; }
+    const link = el("a", "Open report for " + selected.id);
+    link.className = "primary";
+    link.href = reportURL(selected.id, entry);
+    selection.replaceChildren(link);
+    if (selected.status === "partial" || selected.diagnostics.some(item => item?.entry === entry && item.status === "partial")) selection.append(" · Partial diagnostics");
+  } catch (cause) {
+    if (!stale()) selection.textContent = "Could not load diagnostic reports: " + cause.message;
+  }
+}
+
+function changeReportPage(offset) {
+  reportOffset = offset;
+  history.replaceState(null, "", "#visualization");
+  showReportSelection();
+}
+document.getElementById("report-pipeline").addEventListener("change", () => changeReportPage(0));
+document.getElementById("report-prev").addEventListener("click", () => changeReportPage(Math.max(0, reportOffset - runPageSize)));
+document.getElementById("report-next").addEventListener("click", () => changeReportPage(reportOffset + runPageSize));
+document.getElementById("report-run").addEventListener("change", event => {
+  location.hash = event.target.value ? "#visualization/run/" + encodeURIComponent(event.target.value) : "#visualization";
+});
+
 const startAttempts = new Map();
 async function deleteOrder(order, button) {
   if (order.read_only || order.source !== "saved") return;
@@ -1393,7 +1505,32 @@ async function deleteOrder(order, button) {
   }
 }
 
-async function startOrder(order, button) {
+let executionOrder = null;
+let executionGeneration = 0;
+function configureRun(id) {
+  if ($("order-editor").open) $("order-editor").close();
+  location.hash = "#execution";
+  $("execution-pipeline").value = id;
+  void loadExecutionOrder(id);
+}
+async function loadExecutionOrder(id) {
+  const generation = ++executionGeneration;
+  executionOrder = null;
+  $("execution-event").value = $("execution-starts").value = "";
+  $("execution-start").disabled = true;
+  $("execution-status").textContent = id ? "Loading saved defaults…" : "";
+  if (!id) return;
+  try {
+    const detail = await api("/v1/orders/" + encodeURIComponent(id));
+    if (generation !== executionGeneration) return;
+    executionOrder = detail;
+    $("execution-event").value = detail.order.event_id || "";
+    $("execution-starts").value = (detail.order.sample_starts || []).join("\n");
+    $("execution-status").textContent = detail.samples ? "Review the saved event and times before starting." : "Enter an event and at least one UTC start time.";
+    $("execution-start").disabled = false;
+  } catch (cause) { if (generation === executionGeneration) $("execution-status").textContent = cause.message; }
+}
+async function startOrder(order, button, runtime) {
   if (order.read_only || order.source !== "saved") return;
   if (settingsBusy || imageSettingsDirty || dataSettingsDirty) { showActionError("Save local settings before starting a run."); return; }
   if (editorDirty && selectedOrder?.order_id === order.order_id) {
@@ -1403,7 +1540,7 @@ async function startOrder(order, button) {
     showActionError("Docker is not running. Start Docker, then start the run again."); return;
   }
   const id = order.order_id || order.package_id;
-  const attemptId = id + ":" + order.revision;
+  const attemptId = JSON.stringify([id, order.revision, runtime]);
   let attempt = startAttempts.get(attemptId);
   if (attempt?.busy) return;
   if (!attempt) { attempt = { key: "local:" + crypto.randomUUID(), busy: false }; startAttempts.set(attemptId, attempt); }
@@ -1415,12 +1552,12 @@ async function startOrder(order, button) {
   try {
     const result = await api("/v1/orders/" + encodeURIComponent(id) + "/runs", {
       method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": attempt.key },
-      body: JSON.stringify({ revision: order.revision }),
+      body: JSON.stringify({ revision: order.revision, ...runtime }),
     });
     startAttempts.delete(attemptId);
     if ($("order-editor").open) $("order-editor").close();
     await filterRuns(id);
-    if (result.id || result.job?.id) location.hash = "#orders/run/" + encodeURIComponent(result.id || result.job.id);
+    if (result.id || result.job?.id) location.hash = "#execution/run/" + encodeURIComponent(result.id || result.job.id);
     await loadOrders();
   } catch (cause) {
     showActionError("Could not start " + id + ": " + cause.message + " Retry uses the same submission key; reload the order if its revision changed.");
@@ -1433,7 +1570,7 @@ async function startOrder(order, button) {
 }
 
 function showActionError(message) {
-  const box = document.getElementById("orders-action-error");
+  const box = $(currentPage === "execution" ? "execution-status" : "orders-action-error");
   box.replaceChildren(noteBlock(message));
 }
 
@@ -1458,7 +1595,7 @@ async function saveOrder() {
   errorBox.replaceChildren();
   const hub = /\.json$/i.test(file.name);
   if (!hub && !/\.ya?ml$/i.test(file.name)) { errorBox.append(noteBlock("Choose a .yaml, .yml or .json file.")); return; }
-  if (hub && !orderOptions) { errorBox.append(noteBlock("Order options must load before importing a Hub selection.")); return; }
+  if (!orderOptions) { errorBox.append(noteBlock("Load order options before importing.")); return; }
   if (!discardDraft()) return;
   editorBusy = true; editorGeneration++; syncEditorActions();
   input.disabled = true; button.disabled = true; button.textContent = "Importing…";
@@ -1468,7 +1605,7 @@ async function saveOrder() {
       const { order } = await api("/v1/orders/import-selection", { method: "POST", headers: { "Content-Type": "application/json" }, body: content });
       if (!order || !orderOptions.data.some(data => data.id === order.data_id)) throw new Error("Unsupported data source in selection.");
       showOrder(null, order); markOrderDirty();
-      $("editor-status").textContent = "Hub selection imported. Complete the sample times and save the order.";
+      $("editor-status").textContent = "Hub selection imported. Save the pipeline now or choose local sample windows first.";
     } else {
       const detail = await api("/v1/orders/validate", jsonRequest("POST", { yaml: content }));
       if (!detail.order) throw new Error("The YAML order could not be read.");
@@ -1482,12 +1619,19 @@ async function saveOrder() {
   } finally {
     input.disabled = false; button.disabled = !importFile; button.textContent = "Import file";
     editorBusy = false; syncEditorActions();
-    if (!importFile) $("order-event").focus();
+    if (!importFile) $("order-data").focus();
   }
 }
 
 // Order drafts and run diagnostics are deliberately outside polling renders.
 const $ = id => document.getElementById(id);
+$("execution-pipeline").addEventListener("change", event => loadExecutionOrder(event.target.value));
+$("execution-form").addEventListener("submit", event => {
+  event.preventDefault();
+  if (!executionOrder || executionOrder.order_id !== $("execution-pipeline").value) return;
+  const runtime = { event_id: $("execution-event").value.trim(), sample_starts: $("execution-starts").value.trim().split(/[\s,]+/).filter(Boolean) };
+  void startOrder(executionOrder, $("execution-start"), runtime);
+});
 const jsonRequest = (method, body) => ({ method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 let orderOptions = null;
 let selectedOrder = null;
@@ -1515,7 +1659,7 @@ function syncEditorActions() {
   $("order-fields").disabled = editorBusy || !orderOptions || Boolean(selectedOrder?.read_only);
   $("save-defaults").disabled = editorBusy || !orderOptions || Boolean(selectedOrder?.read_only);
   $("validate-order").disabled = $("save-defaults").disabled;
-  $("preflight-order").disabled = $("save-defaults").disabled || preflightBusy;
+  $("preflight-order").disabled = $("save-defaults").disabled || preflightBusy || $("defer-windows").checked;
   $("export-order").disabled = editorBusy || !saved;
   $("start-selected").disabled = editorBusy || !saved || editorDirty;
   $("new-order").disabled = editorBusy || !orderOptions;
@@ -1551,10 +1695,12 @@ function windowLabel(time) {
 function paintWindowsForEvent(eventId, selected) {
   const holder = $("order-starts"); holder.replaceChildren();
   const rows = sampleWindows.filter(item => item.event_id === eventId);
+  const rank = new Map([...selected].map((time, index) => [time, index]));
+  for (const time of selected) {
+    if (!rows.some(row => row.context_start_time === time)) rows.push({context_start_time: time});
+  }
   rows.sort((a, b) => {
-    const aSelected = selected.has(a.context_start_time) ? 0 : 1;
-    const bSelected = selected.has(b.context_start_time) ? 0 : 1;
-    return aSelected - bSelected || a.context_start_time.localeCompare(b.context_start_time);
+    return (rank.get(a.context_start_time) ?? Infinity) - (rank.get(b.context_start_time) ?? Infinity) || a.context_start_time.localeCompare(b.context_start_time);
   });
   $("sample-count").textContent = rows.length + (rows.length === 1 ? " window" : " windows");
   if (!rows.length) {
@@ -1565,7 +1711,7 @@ function paintWindowsForEvent(eventId, selected) {
     const input = el("input"); input.type = "checkbox"; input.name = "sample-start"; input.value = row.context_start_time;
     input.checked = selected.has(row.context_start_time); input.disabled = row.ready === false;
     const time = el("span", windowLabel(row.context_start_time));
-    const meta = el("small", row.ready === false ? "not ready" : "ready");
+    const meta = el("small", row.ready === false ? "not ready" : row.ready === true ? "ready" : "saved · not verified");
     label.append(input, time, meta); holder.append(label);
   }
   if (!holder.querySelector('input[name="sample-start"]:checked')) {
@@ -1605,7 +1751,7 @@ async function loadSampleDay(dataId, eventId, selected) {
     $("sample-hint").textContent = "Could not load local windows. Set the dataset folder in Settings, then reopen this order.";
     const fallback = [...selected];
     if (fallback.length) {
-      sampleWindows = fallback.map(time => ({ event_id: eventId, context_start_time: time, ready: true }));
+    sampleWindows = [];
       paintWindowsForEvent(eventId, selected);
     } else {
       const empty = el("p", "No sample windows loaded."); empty.className = "window-empty"; holder.replaceChildren(empty);
@@ -1613,6 +1759,10 @@ async function loadSampleDay(dataId, eventId, selected) {
   }
 }
 
+function loadEditorWindows(order) {
+  if ($("defer-windows").checked) { ++sampleWindowsGeneration; return; }
+  void loadSampleWindows(order);
+}
 async function loadSampleWindows(order) {
   const dataId = $("order-data").value;
   const generation = ++sampleWindowsGeneration;
@@ -1629,6 +1779,7 @@ async function loadSampleWindows(order) {
     const samples = page.samples || [];
     sampleDays = Array.isArray(page.days) && page.days.length ? page.days : [...new Set(samples.map(item => item.event_id).filter(Boolean))].sort();
     $("sample-hint").textContent = "Only windows present in the local dataset are listed. Up to " + (orderOptions?.max_batch_samples || 1) + " per run.";
+    if (order?.event_id && !sampleDays.includes(order.event_id)) sampleDays.push(order.event_id);
     const chosen = paintWindowPicker(order);
     $("event-hint").textContent = sampleDays.length ? "Dates available in the local dataset." : "No event dates in the local dataset.";
     if (chosen) await loadSampleDay(dataId, chosen, new Set(order?.sample_starts || []));
@@ -1647,7 +1798,7 @@ async function loadSampleWindows(order) {
     }
     const event = order?.event_id || fallback[0].slice(0, 10).replaceAll("-", "");
     sampleDays = [event];
-    sampleWindows = fallback.map(time => ({ event_id: event, context_start_time: time, ready: true }));
+    sampleWindows = [];
     paintWindowPicker(order);
     paintWindowsForEvent(event, new Set(fallback));
   }
@@ -1829,14 +1980,22 @@ function readDiagnostics(prefix, eligible) {
   }
   return result;
 }
+function syncRuntimeFields() {
+  const defer = $("defer-windows").checked;
+  $("order-event").disabled = defer;
+  $("order-event").parentElement.hidden = defer;
+  $("order-starts").closest(".field").hidden = defer;
+}
 function renderInferenceModels(order) {
   const data = orderOptions.data.find(item => item.id === $("order-data").value);
   if (!data) return;
   const selected = order.models || [];
   const available = data.models || [];
-  const known = selected.filter(id => available.some(item => item.id === id));
-  const visible = selected.length && known.length ? available.filter(item => selected.includes(item.id)) : available;
-  choices($("order-models").querySelector(".choice-list"), "inference-models", visible, selected);
+  choices($("order-models").querySelector(".choice-list"), "inference-models", available, selected);
+  const otherModels = new Set(orderOptions.data.flatMap(source => source.models.map(model => model.id)));
+  for (const model of available) otherModels.delete(model.id);
+  $("model-pairings").textContent = (available.length ? "Listed models are packaged for " : "No model is packaged for ") + data.id + "." +
+    (otherModels.size ? " Unavailable for this dataset: " + [...otherModels].sort().join(", ") + "." : "");
 }
 function populateDataFields(order) {
   const data = orderOptions.data.find(item => item.id === $("order-data").value);
@@ -1851,15 +2010,9 @@ function populateDataFields(order) {
     }
   }
   $("region-hint").textContent = data.region ? "Allowed centre: longitude " + data.region.lon_min + " to " + data.region.lon_max + "; latitude " + data.region.lat_min + " to " + data.region.lat_max + "." : "";
-  $("order-fixed").replaceChildren();
-  for (const [key, label] of [["context_frames", "Context frames"], ["target_frames", "Target frames"], ["cadence_minutes", "Cadence (minutes)"], ["width", "Width (cells)"], ["height", "Height (cells)"]]) {
-    const field = el("div"); field.className = "field";
-    const input = el("input"); input.id = "fixed-" + key; input.readOnly = true; input.value = data.fixed[key];
-    const text = el("label", label); text.htmlFor = input.id; field.append(text, input); $("order-fixed").append(field);
-  }
   diagnosticFields("order-diagnostics", "defaults", data.models, order, data);
   syncDiagnosticModels();
-  void loadSampleWindows(order);
+  loadEditorWindows(order);
 }
 function syncDiagnosticModels() {
   const models = checked("inference-models");
@@ -1884,9 +2037,8 @@ function showOrder(detail, draft) {
   $("editor-revision").title = revision;
   $("order-id").value = order.order_id || ""; $("order-id").readOnly = Boolean(detail);
   $("order-data").value = order.data_id;
-  const lockedData = Boolean(detail || draft);
-  $("order-data").disabled = lockedData;
-  $("data-hint").textContent = lockedData ? "Fixed by the imported order." : "Choose the dataset for this order.";
+  $("defer-windows").checked = !order.sample_starts?.length;
+  syncRuntimeFields();
   $("order-event").replaceChildren();
   $("order-starts").replaceChildren();
   populateDataFields(order);
@@ -1894,12 +2046,13 @@ function showOrder(detail, draft) {
   $("editor-status").textContent = detail ? "Saved settings. Existing runs keep their frozen configuration." : "Choose inputs and save this order before starting a run.";
   syncEditorActions();
 }
-async function openOrder(summary) {
+async function openOrder(summary, clone = false) {
   if (!discardDraft()) return;
   const generation = ++editorGeneration;
   await filterRuns(summary.order_id || summary.package_id, summary.read_only || summary.source !== "saved");
   if (generation !== editorGeneration) return;
   if (summary.read_only || summary.source !== "saved") {
+    location.hash = "#execution";
     selectedOrder = null; editorDirty = false; if ($("order-editor").open) $("order-editor").close();
     $("runs-filter").textContent += " · Read-only history; create a YAML order to start new runs.";
     return;
@@ -1908,19 +2061,25 @@ async function openOrder(summary) {
     if (!orderOptions) throw new Error("Order options are unavailable. Reload the page to retry.");
     const detail = await api("/v1/orders/" + encodeURIComponent(summary.order_id || summary.package_id));
     if (generation !== editorGeneration) return;
-    showOrder(detail); $("order-event").focus({ preventScroll: true });
+    if (clone) {
+      let n = 1, id;
+      do { id = detail.order_id.slice(0, 108) + "-copy" + (n === 1 ? "" : n); n++; } while (ordersCache.some(row => row.order_id === id));
+      showOrder(null, { ...detail.order, order_id: id }); markOrderDirty();
+      $("editor-title").textContent = "Clone of " + detail.order_id;
+      $("order-id").focus();
+    } else { showOrder(detail); $("order-data").focus(); }
   } catch (cause) { showActionError("Could not load order: " + cause.message); }
 }
 function readOrder() {
   if (!$("order-form").reportValidity()) return null;
   const models = checked("inference-models");
   if (!models.length) throw new Error("Choose at least one inference model.");
-  const starts = checked("sample-start");
-  if (!starts.length) throw new Error("Choose at least one sample window.");
+  const defer = $("defer-windows").checked;
+  const starts = defer ? [] : checked("sample-start");
+  if (!defer && !starts.length) throw new Error("Choose a sample window or defer runtime inputs to Execution.");
   if (starts.length > orderOptions.max_batch_samples) throw new Error("Too many sample windows; maximum " + orderOptions.max_batch_samples + ".");
-  const event = $("order-event").value;
-  if (!event) throw new Error("Choose an event with available windows.");
-  const order = { schema_version: "nib.order.v1", order_id: $("order-id").value.trim(), data_id: $("order-data").value, event_id: event, sample_starts: starts, models, ...readDiagnostics("defaults", models) };
+  const event = defer ? "" : $("order-event").value;
+  const order = { schema_version: defer ? "nib.pipeline.v1" : "nib.order.v1", order_id: $("order-id").value.trim(), data_id: $("order-data").value, event_id: event, sample_starts: starts, models, ...readDiagnostics("defaults", models) };
   if (!$("order-region").hidden) order.region = { center_lon: Number($("order-lon").value), center_lat: Number($("order-lat").value) };
   return order;
 }
@@ -1984,7 +2143,7 @@ async function openRun(id) {
   $("run-diagnostics-submit").disabled = $("repeat-inference").disabled = true;
   $("run-detail-error").replaceChildren();
   await loadRunDetail(id);
-  if (id === selectedRunId && currentPage === "orders") $("run-title").focus();
+  if (id === selectedRunId && currentPage === "execution") $("run-title").focus();
 }
 function runFlag(label, value) {
   const state = String(value || "not requested");
@@ -2010,7 +2169,7 @@ async function loadRunDetail(id) {
     flags.append(runFlag("Inference", run.inference_status || run.status), runFlag("Diagnostics", run.diagnostics_status || "not requested"));
     overview.append(flags);
     const report = reportEntry(run);
-    if (report) { const link = el("a", "Results"); link.className = "secondary table-button run-report"; link.href = "/v1/runs/" + encodeURIComponent(id) + "/files/" + report.split("/").map(encodeURIComponent).join("/"); link.target = "_blank"; link.rel = "noopener"; link.title = "Forecast metrics, coverage and data-arrival completeness"; overview.append(link); }
+    if (report) { const link = el("a", "Results"); link.className = "secondary table-button run-report"; link.href = "#visualization/run/" + encodeURIComponent(id); link.title = "Forecast metrics, coverage and data-arrival completeness"; overview.append(link); }
     summary.append(overview);
     if (run.job?.error) summary.append(noteBlock(run.job.error));
     const runChecks = el("div"); summary.append(runChecks);
@@ -2148,7 +2307,7 @@ function triggerRow(trigger) {
   const fire = el("button", "Run now");
   fire.className = "secondary table-button";
   fire.type = "button";
-  const executable = ordersCache.some(order => order.package_id === trigger.package_id && order.source === "saved" && !order.read_only && !order.error);
+  const executable = ordersCache.some(order => order.package_id === trigger.package_id && order.samples && order.source === "saved" && !order.read_only && !order.error);
   fire.disabled = !executable;
   if (!executable) { fire.title = "Legacy or unavailable order: cannot execute"; identity.append(el("p", "Legacy or unavailable order · execution disabled")); }
   fire.addEventListener("click", () => fireTrigger(trigger.id, fire));
@@ -2166,7 +2325,7 @@ function triggerRow(trigger) {
   actions.append(edit, toggle, fire);
   if (trigger.last_run_id) {
     const run = el("a", "View last run"); run.className = "secondary table-button";
-    run.href = "#orders/run/" + encodeURIComponent(trigger.last_run_id);
+    run.href = "#execution/run/" + encodeURIComponent(trigger.last_run_id);
     actions.append(run);
   }
   remove.className = "delete-trigger table-button";
@@ -2231,7 +2390,7 @@ function paintTriggerRows() {
 function paintTriggerOrderOptions() {
   const select = document.getElementById("trigger-package");
   const previous = select.value;
-  const usable = ordersCache.filter(order => !order.error && !order.read_only && order.source === "saved");
+  const usable = ordersCache.filter(order => order.samples && !order.error && !order.read_only && order.source === "saved");
   const options = usable.map(order => {
     const option = el("option", order.package_id);
     option.value = order.package_id;
@@ -2522,14 +2681,45 @@ async function checkReadiness() {
 function previewImagePriority() {
   const policy = $("image-source").value, override = $("image-override").value.trim();
   const sources = override ? [["Custom", override]] : [
-    ...(policy === "mirror" ? [] : [["Official", settingsCache?.image_registry]]),
-    ...(policy === "official" || (!settingsCache?.image_mirror && policy === "auto") ? [] : [["Mirror", settingsCache?.image_mirror]])
+    ...(policy === "mirror" ? [] : [["Official", $("settings-registry").value.trim()]]),
+    ...(policy === "official" || (!$("settings-mirror").value.trim() && policy === "auto") ? [] : [["Mirror", $("settings-mirror").value.trim()]])
   ];
   const output = $("image-priority"); output.replaceChildren();
   for (const [label, address] of sources) {
     if (output.childElementCount) { const arrow = el("span", "→"); arrow.setAttribute("aria-hidden", "true"); output.append(arrow); }
     const step = el("span", label); step.className = "source-step"; step.title = address || label; output.append(step);
   }
+}
+function showOutputFolders(config) {
+  for (const folder of ["runs", "orders"]) {
+    const next = config["next_" + folder];
+    $("settings-" + folder).textContent = (config[folder] || "Not configured") + (next && next !== config[folder] ? " (after restart: " + next + ")" : "");
+  }
+}
+async function pickOutputFolder(folder) {
+  if (settingsBusy) return;
+  settingsBusy = true; $("output-settings-fields").disabled = true;
+  try {
+    const nativePick = window.nib && window.nib.pickFolder;
+    const chosen = nativePick ? await nativePick() : null;
+    if (nativePick && !chosen) return;
+    showOutputFolders(await api("/v1/settings/pick", jsonRequest("POST", chosen ? { folder, chosen } : { folder })));
+    $("output-settings-status").textContent = "Folder selection saved.";
+  } catch (cause) { $("output-settings-status").textContent = "Folder not changed: " + cause.message; }
+  finally { settingsBusy = false; $("output-settings-fields").disabled = false; }
+}
+async function inspectInstalledImages() {
+  const list = $("settings-inventory"), status = $("settings-inventory-status");
+  list.replaceChildren(); $("inspect-images").disabled = true; status.textContent = "Checking Docker…";
+  try {
+    const inventory = await api("/v1/settings?inspect=images");
+    for (const image of inventory.images) {
+      const ref = image.repository + (image.tag ? ":" + image.tag : "") + (!image.tag && image.digest ? "@" + image.digest : "");
+      list.append(el("li", ref + " · Version: " + (image.version || "Unknown") + " · Size: " + (image.size || "Unknown")));
+    }
+    status.textContent = (list.children.length ? "Installed NiB images." : "No catalog images installed in this Docker context.") + " Supported spec: " + (inventory.supported_spec || "Unknown (not declared)") + ".";
+  } catch (cause) { status.textContent = "Inventory unavailable: " + cause.message; }
+  finally { $("inspect-images").disabled = false; }
 }
 function setFeedback(node, text, tone = "neutral") {
   node.className = "dataset-feedback" + (tone === "neutral" ? "" : " dataset-feedback--" + tone);
@@ -2617,6 +2807,8 @@ async function loadSettings() {
     if (list.children.length) ([...list.children].find(item => item.value === previous) || list.firstElementChild).onclick();
     else panels.append(el("p", "No datasets available."));
     settingsCache = config; $("image-source").value = config.image_source || "auto";
+    $("settings-registry").value = config.image_registry || ""; $("settings-mirror").value = config.image_mirror || "";
+    showOutputFolders(config); $("output-settings-fields").disabled = false;
     $("image-override").value = config.image_override || ""; previewImagePriority();
     imageSettingsDirty = dataSettingsDirty = false; invalidatePreflight(); $("image-settings-status").textContent = "";
     $("settings-status").textContent = "Settings loaded from this Handler.";
@@ -2627,7 +2819,7 @@ async function saveImageSettings() {
   if (settingsBusy) return;
   settingsBusy = true; $("image-settings-fields").disabled = true;
   try {
-    await api("/v1/settings", jsonRequest("PATCH", {image_source: $("image-source").value, image_override: $("image-override").value.trim()}));
+    settingsCache = await api("/v1/settings", jsonRequest("PATCH", {image_source: $("image-source").value, image_override: $("image-override").value.trim(), image_registry: $("settings-registry").value.trim(), image_mirror: $("settings-mirror").value.trim()}));
     imageSettingsDirty = false; invalidatePreflight(); $("image-settings-status").textContent = "Image settings saved.";
   } catch (cause) { $("image-settings-status").textContent = "Save failed: " + cause.message + " Your edits are retained."; }
   finally { settingsBusy = false; $("image-settings-fields").disabled = false; }
@@ -2667,7 +2859,7 @@ async function repeatInference() {
     repeatAttempts.delete(id);
     $("repeat-status").textContent = "New inference submitted. Backend readiness checks run automatically.";
     await loadRuns();
-    if (result.id || result.job?.id) location.hash = "#orders/run/" + encodeURIComponent(result.id || result.job.id);
+    if (result.id || result.job?.id) location.hash = "#execution/run/" + encodeURIComponent(result.id || result.job.id);
   } catch (cause) { $("repeat-status").textContent = "Repeat failed: " + cause.message + " Inspect Runs before retrying: a lost response may still have created a run."; }
   finally { repeatBusy = false; if (selectedRunId) await loadRunDetail(selectedRunId); }
 }
@@ -2678,7 +2870,7 @@ async function loadDashboard() {
     for (const [id, runs, empty] of [["dash-running", overview.active, "No active tasks."], ["dash-outcomes", overview.recent, "No recent outcomes."]]) {
       const rows = runs.map(run => {
         const li = el("li"), body = el("div"), link = el("a", run.order_id || run.id);
-        link.href = "#orders/run/" + encodeURIComponent(run.id);
+        link.href = "#execution/run/" + encodeURIComponent(run.id);
         body.className = "activity-main";
         body.append(link);
         const match = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z/.exec(run.id);
@@ -2700,11 +2892,17 @@ async function refresh() {
   try {
     const tasks = [loadStatus()];
     if (lifecycle !== "restarting") {
-      if (page === "dashboard") tasks.push(loadDashboard());
+      if (page === "execution") tasks.push(loadDashboard());
       if (page === "settings" && !settingsCache) tasks.push(loadSettings());
-      if (page === "orders" && !orderOptions) tasks.push(loadOrderOptions());
-      if (page === "orders") { tasks.push(loadOrders(),loadRuns()); if (selectedRunId) tasks.push(loadRunDetail(selectedRunId)); if (openLogId) tasks.push(loadRunLog(openLogId)); }
+      if (["pipelines", "execution"].includes(page) && !orderOptions) tasks.push(loadOrderOptions());
+      if (["pipelines", "execution"].includes(page)) tasks.push(loadOrders());
+      if (page === "execution") {
+        tasks.push(loadRuns());
+        if (selectedRunId) tasks.push(loadRunDetail(selectedRunId));
+        if (openLogId) tasks.push(loadRunLog(openLogId));
+      }
       if (page === "triggers") tasks.push(loadOrders(),loadTriggers());
+      if (page === "visualization") tasks.push(showReportSelection());
     }
     await Promise.allSettled(tasks); updateDockerNotice();
     if (page === currentPage && landing && landing === location.hash && !pendingPage) {
@@ -2712,21 +2910,23 @@ async function refresh() {
       landing = "";
       if (target === "#settings/datasets") {
         (document.querySelector('#dataset-list button[aria-pressed="true"]') || $("data-settings-title")).focus();
-      } else if (target === "#orders/new" || target === "#triggers/new") {
+      } else if (target === "#pipelines/new" || target === "#triggers/new") {
         history.replaceState(null, "", "#" + page);
-        const button = $(page === "orders" ? "new-order" : "new-trigger");
+        const button = $(page === "pipelines" ? "new-order" : "new-trigger");
         if (!button.disabled) { button.focus(); button.click(); }
         else if (page === "triggers") $("trigger-no-orders").querySelector("a").focus();
-      } else if (/^#orders\/run\/[a-zA-Z0-9_-]+$/.test(target)) {
-        await openRun(target.slice("#orders/run/".length));
+      } else if (/^#execution\/run\/[a-zA-Z0-9_-]+$/.test(target)) {
+        await openRun(target.slice("#execution/run/".length));
       }
     }
   } finally { refreshing = false; if (pendingPage) { pendingPage = ""; refresh(); } }
 }
 function route() {
-  const names = {dashboard:"Dashboard", settings:"Settings", orders:"Orders", triggers:"Triggers"};
-  const [page] = location.hash.slice(1).split("/");
-  const nextPage = Object.hasOwn(names, page) ? page : "dashboard";
+  const names = {pipelines:"Pipelines", execution:"Execution", visualization:"Visualization", settings:"Settings", triggers:"Triggers"};
+  const canonical = location.hash.replace(/^#orders\/run\//, "#execution/run/").replace(/^#orders(?=\/|$)/, "#pipelines").replace(/^#dashboard$/, "#execution");
+  if (canonical !== location.hash) history.replaceState(null, "", canonical);
+  const [page] = canonical.slice(1).split("/");
+  const nextPage = Object.hasOwn(names, page) ? page : "pipelines";
   if (currentPage !== nextPage) {
     if ($("order-editor").open) { resumeOrderEditor = true; $("order-editor").close(); }
     if (currentPage === "triggers" && $("trigger-dialog").open) closeTriggerForm();
@@ -2736,14 +2936,14 @@ function route() {
   selectedRunId = null;
   $("run-inspector").hidden = true;
   document.body.dataset.page = currentPage; $("page-title").textContent = names[currentPage]; document.title = names[currentPage] + " | NiB local console";
-  for (const link of document.querySelectorAll("nav a")) { const active = link.hash === "#" + currentPage; link.classList.toggle("nav-item--active", active); if (active) link.setAttribute("aria-current","page"); else link.removeAttribute("aria-current"); }
+  for (const link of document.querySelectorAll("nav a")) { const active = link.hash === "#" + (currentPage === "triggers" ? "pipelines" : currentPage); link.classList.toggle("nav-item--active", active); if (active) link.setAttribute("aria-current","page"); else link.removeAttribute("aria-current"); }
   window.scrollTo(0,0); $("page-title").focus({preventScroll:true}); refresh();
-  if (nextPage === "orders" && resumeOrderEditor) {
+  if (nextPage === "pipelines" && resumeOrderEditor) {
     resumeOrderEditor = false;
     if (!$("order-editor").open) $("order-editor").showModal();
     const starts = checked("sample-start");
     const eventId = $("order-event").value || selectedOrder?.order?.event_id || "";
-    void loadSampleWindows({ event_id: eventId, sample_starts: starts });
+    loadEditorWindows({ event_id: eventId, sample_starts: starts });
   }
 }
 
@@ -2781,12 +2981,16 @@ $("new-order").addEventListener("click", () => { if (discardDraft()) { showOrder
 $("order-form").addEventListener("input", markOrderDirty);
 $("order-form").addEventListener("change", markOrderDirty);
 $("order-form").addEventListener("submit", event => { event.preventDefault(); submitOrder(false); });
-$("order-data").addEventListener("change", () => { populateDataFields({}); markOrderDirty(); });
+$("defer-windows").addEventListener("change", () => {
+  syncRuntimeFields();
+  if (!$("defer-windows").checked && !$("order-event").options.length) loadEditorWindows({});
+});
+$("order-data").addEventListener("change", () => { $("defer-windows").checked = true; $("order-event").replaceChildren(); $("order-starts").replaceChildren(); syncRuntimeFields(); populateDataFields({}); markOrderDirty(); });
 $("order-event").addEventListener("change", () => { const dataId = $("order-data").value, eventId = $("order-event").value; if (dataId && eventId) void loadSampleDay(dataId, eventId, new Set()); markOrderDirty(); });
 $("order-models").addEventListener("change", syncDiagnosticModels);
 $("validate-order").addEventListener("click", () => submitOrder(true));
 $("export-order").addEventListener("click", exportOrder);
-$("start-selected").addEventListener("click", event => { if (selectedOrder) startOrder(selectedOrder, event.currentTarget); });
+$("start-selected").addEventListener("click", () => { if (selectedOrder) configureRun(selectedOrder.order_id); });
 $("order-filter").addEventListener("change", event => filterRuns(event.target.value));
 $("runs-prev").addEventListener("click", () => { runOffset = Math.max(0, runOffset - runPageSize); loadRuns(); });
 $("runs-next").addEventListener("click", () => { runOffset += runPageSize; loadRuns(); });
@@ -2796,6 +3000,8 @@ $("preflight-order").addEventListener("click", checkReadiness);
 $("restart-handler").addEventListener("click", () => controlHandler("restart"));
 $("stop-handler").addEventListener("click", () => controlHandler("stop"));
 $("reload-settings").addEventListener("click", loadSettings);
+$("inspect-images").addEventListener("click", inspectInstalledImages);
+for (const folder of ["runs", "orders"]) $("pick-" + folder).addEventListener("click", () => pickOutputFolder(folder));
 $("image-settings-form").addEventListener("input", () => { imageSettingsDirty = true; previewImagePriority(); invalidatePreflight(); $("image-settings-status").textContent = "Unsaved image settings."; });
 $("image-settings-form").addEventListener("submit", event => { event.preventDefault(); saveImageSettings(); });
 $("repeat-inference").addEventListener("click", repeatInference);
@@ -2810,8 +3016,8 @@ function decorateButtons(root) {
   }
 }
 decorateButtons(document); route();
-setInterval(() => { if (!document.hidden && currentPage === "orders" && selectedRunId && runInFlight) void loadRunDetail(selectedRunId); }, 3000);
-setInterval(() => { if (!document.hidden && (currentPage === "dashboard" || lifecycle === "restarting" || (currentPage === "orders" && selectedRunId && !runInFlight))) refresh(); }, 15000);
+setInterval(() => { if (!document.hidden && currentPage === "execution" && selectedRunId && runInFlight) void loadRunDetail(selectedRunId); }, 3000);
+setInterval(() => { if (!document.hidden && (currentPage === "execution" || lifecycle === "restarting")) refresh(); }, 15000);
 </script>
 </body>
 </html>

@@ -16,6 +16,7 @@ func TestAtlasReaderSettings(t *testing.T) {
 	t.Setenv("NIB_DATA_ROOT", "")
 	t.Setenv("NIB_IMAGE_OVERRIDE", "")
 	dir := t.TempDir()
+	dataRoot := t.TempDir()
 	catalog := filepath.Join(dir, "atlas", "runtime")
 	if err := os.MkdirAll(catalog, 0700); err != nil {
 		t.Fatal(err)
@@ -62,11 +63,11 @@ func TestAtlasReaderSettings(t *testing.T) {
 	if len(initial.Datasets) != 2 || initial.Datasets[0].ID != "one" || initial.Datasets[1].Title != "Second reader" || initial.Override == nil || *initial.Override != "registry.example/config" {
 		t.Fatalf("initial: %+v", initial)
 	}
-	request("PATCH", fmt.Sprintf(`{"data_id":"one","data_root":%q,"image_override":"registry.example/local"}`, dir), 200)
+	request("PATCH", fmt.Sprintf(`{"data_id":"one","data_root":%q,"image_override":"registry.example/local"}`, dataRoot), 200)
 	request("PATCH", fmt.Sprintf(`{"data_id":"two","data_root":%q}`, catalog), 200)
 	server = load()
 	got := request("GET", "", 200)
-	if got.Roots["one"] != dir || got.Roots["two"] != catalog || got.Override == nil || *got.Override != "registry.example/local" {
+	if got.Roots["one"] != dataRoot || got.Roots["two"] != catalog || got.Override == nil || *got.Override != "registry.example/local" {
 		t.Fatalf("saved: %+v", got)
 	}
 	request("PATCH", `{"data_id":"one"}`, 400)

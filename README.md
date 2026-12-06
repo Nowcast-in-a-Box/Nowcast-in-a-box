@@ -23,6 +23,8 @@
 
 Hub exports order configuration. The local Handler webpage lets you edit it, run models and inspect results.
 
+For the desktop preview, open NiB Desktop and check the local services in its startup window. The app opens the same workbench as the Handler webpage. See [desktop builds and handoff](docs/guides/desktop-handoff.md).
+
 ## What you get
 
 - One local Handler that starts the containers and keeps a record of each run.
