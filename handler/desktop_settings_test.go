@@ -182,7 +182,11 @@ func TestDesktopSettingsOutputFolders(t *testing.T) {
 	if w := desktopSettingsRequest(s, "POST", "/v1/settings/pick", string(rawChosen)); w.Code != 200 {
 		t.Fatal(w.Code, w.Body.String())
 	}
-	if w := desktopSettingsRequest(s, "GET", "/v1/settings", ""); w.Code != 200 || !strings.Contains(w.Body.String(), history) {
+	w = desktopSettingsRequest(s, "GET", "/v1/settings", "")
+	var picked struct {
+		NextRuns string `json:"next_runs"`
+	}
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &picked) != nil || picked.NextRuns != canonicalPath(history) {
 		t.Fatal(w.Body.String())
 	}
 	t.Setenv("NIB_DATA_ROOT", history)
