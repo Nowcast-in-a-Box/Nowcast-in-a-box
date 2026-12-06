@@ -43,3 +43,19 @@ For handoff, record the revision, OS, CPU, installer filename and observed resul
 3. Quit and reopen. Verify the saved pipeline and run are still visible. Repeat with an already-running Handler and confirm it remains reachable after the window closes.
 4. Use a separate test config with a port occupied by a different service. Verify the startup window stays visible and explains which address failed. Free the test port and choose **Check again**.
 5. Run `npm --prefix desktop test`, `go vet ./...` and `go test ./...` after changing the startup protocol. Record platform launches independently of automated test results.
+
+## Verification record: 2026-12-06
+
+Revision `320388591c2fc7cc90e650f3c647016d3492e977` passed the full local precheck and both GitHub Actions workflows.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Local `scripts/run-tests.sh` | Passed | Ruff, Go vet/tests, 216 adapter/runtime tests, 658 verification tests, and 190 visualization tests passed; data-dependent tests skipped as reported by the runner. |
+| Standard CI | Passed | [Run 47627129364](https://github.com/Nowcast-in-a-Box/Nowcast-in-a-box/actions/runs/47627129364) |
+| macOS arm64 DMG | Native and installed smoke passed | [Desktop run 47627129375](https://github.com/Nowcast-in-a-Box/Nowcast-in-a-box/actions/runs/47627129375), artifact `nib-desktop-macOS-ARM64` (`NiB Desktop-0.1.0-arm64.dmg`, 126,685,679 bytes) |
+| Windows x64 NSIS | Native and installed smoke passed | Same desktop run, artifact `nib-desktop-Windows-X64` (`NiB Desktop Setup 0.1.0.exe`, 127,403,129 bytes) |
+| Linux x64 AppImage | Native and installed smoke passed under Xvfb | Same desktop run, artifact `nib-desktop-Linux-X64` (`NiB Desktop-0.1.0.AppImage`, 132,134,320 bytes) |
+
+The installed-app smoke starts each packaged artifact with a missing configuration, supplies a valid configuration, selects **Check again**, opens all four workbench pages, and closes gracefully. A separate installed macOS arm64 run also completed a real Docker forecast from a synthetic 26-frame CMA window and opened its report in the same window. Run ID: `20261206T074315Z-e865497b1ddd0c4a`. This checks the workflow, not forecast skill.
+
+These artifacts are unsigned test builds. CI targets each hosted runner's native CPU only: macOS arm64 and Windows/Linux x64. Real Docker forecast verification was performed on macOS arm64; Windows and Linux have installed startup/workbench smoke coverage but no real forecast run in this record.
