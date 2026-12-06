@@ -94,7 +94,7 @@ jobs:
           chmod +x desktop/dist/*.AppImage
           appimage="$(realpath desktop/dist/*.AppImage)"
           test -f "$appimage"
-          APPIMAGE_EXTRACT_AND_RUN=1 node desktop/test/installed-smoke.cjs "$appimage" "$(pwd)/resources"
+          xvfb-run -a env APPIMAGE_EXTRACT_AND_RUN=1 node desktop/test/installed-smoke.cjs "$appimage" "$(pwd)/resources"
       - uses: actions/upload-artifact@v4
         with:
           name: nib-desktop-${{ runner.os }}-${{ runner.arch }}
