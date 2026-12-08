@@ -2027,7 +2027,9 @@ function renderMetricGroups() {
 //: screen the spectral scores belong to the spatial family — RALSD and the
 //: spectrum view sit next to FSS, because that is the family they mean. ROW_OF
 //: says which storage family shows up under which row.
-const FAMILY_ROWS = ["continuous", "yes_or_no", "moments", "spatial", "spectral"];
+//: moments has no row of its own because its two methods (corr, ssim) both map
+//: to the spatial row; add it back here if a moments method stays home.
+const FAMILY_ROWS = ["continuous", "yes_or_no", "spatial", "spectral"];
 const ROW_OF = { spectral: "spatial" };
 //: method-level overrides: SSIM is a spatial score even though its sums live
 //: in the moments block, so it shows up beside FSS/RALSD/PSD and not beside corr.

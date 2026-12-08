@@ -9,7 +9,7 @@ endpoint never learns where the fields came from.
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from ..access.base import FieldAccess, FieldUnavailable
@@ -139,8 +139,8 @@ def spectrum_payload(
 
     if group_by == "lead":
         for lead in leads:
-            init = t - timedelta_lead(lead) if time_type == "valid" else t
-            valid = t if time_type == "valid" else t + timedelta_lead(lead)
+            init = t - timedelta(minutes=lead) if time_type == "valid" else t
+            valid = t if time_type == "valid" else t + timedelta(minutes=lead)
             subplot = {"label": f"lead {lead}", "curves": []}
             add_curve(subplot, name="obs", kind="obs", field=obs_at(valid), valid_time=valid)
             for member in members:
@@ -151,8 +151,8 @@ def spectrum_payload(
         for member in members:
             subplot = {"label": member, "curves": []}
             for lead in leads:
-                init = t - timedelta_lead(lead) if time_type == "valid" else t
-                valid = t if time_type == "valid" else t + timedelta_lead(lead)
+                init = t - timedelta(minutes=lead) if time_type == "valid" else t
+                valid = t if time_type == "valid" else t + timedelta(minutes=lead)
                 fc = forecast(member, init, lead)
                 add_curve(subplot, name=f"{member} +{lead}", kind="fcst", field=fc, valid_time=valid)
                 obs = obs_at(valid)
@@ -172,6 +172,4 @@ def spectrum_payload(
     }
 
 
-def timedelta_lead(lead: int):
-    from datetime import timedelta
-    return timedelta(minutes=int(lead))
+
