@@ -14,7 +14,7 @@ from typing import Any
 
 from ..access.base import FieldAccess, FieldUnavailable
 from ..config.schema import VerificationConfig
-from ..core.quantities import K_CAP_FRACTION, SPECTRAL_MIN_COVERAGE, radial_power_spectrum
+from ..core.quantities import radial_power_spectrum
 from ..core.regrid import align_pair, target_coords
 
 UTC = timezone.utc
@@ -30,14 +30,13 @@ def derive_caliber(cfg: VerificationConfig, k_max_pixels: int) -> dict[str, Any]
     ruler and the code constants, so the query derives it on the way out and
     the reader can see exactly what any RALSD next to it was computed with.
     """
+    # k_max and the ruler fingerprint pin the grid, and the version pins the
+    # code constants (k-cap fraction, coverage floor, detrending) — together
+    # the three name exactly what any stored RALSD was computed with.
     return {
         "version": CALIBER_VERSION,
         "k_max_pixels": int(k_max_pixels),
-        "k_cap_fraction": float(K_CAP_FRACTION),
-        "detrend": "own-valid-mean",
-        "min_coverage": float(SPECTRAL_MIN_COVERAGE),
         "ruler": cfg.ruler.fingerprint or "",
-        "resolution": float(cfg.ruler.resolution),
     }
 
 

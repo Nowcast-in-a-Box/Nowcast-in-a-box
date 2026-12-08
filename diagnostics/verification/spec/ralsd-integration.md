@@ -156,8 +156,7 @@ init_time（起报时刻固定）：
 {
   "time_type": "valid", "time": "2026-08-31T13:00:00Z",
   "group_by": "lead", "config": "<group_id>",
-  "caliber": { "version": 1, "k_max": 96, "detrend": "own-valid-mean",
-               "min_coverage": 0.05, "ruler": "<指纹>" },
+  "caliber": { "version": 1, "k_max_pixels": 48, "ruler": "<fingerprint>" }
   "subplots": [
     { "label": "lead 60", "curves": [
         { "name": "obs",         "kind": "obs",  "k": [...], "p": [...] },
