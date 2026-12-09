@@ -59,10 +59,12 @@ def spectrum_svg(
     row_h: int = 120,
     title: str | None = None,
 ) -> str:
-    """One row per subplot: obs dashed grey, forecasts in member colours.
+    """One or two panels per row: obs dashed grey, forecasts in member colours.
 
     ``k`` is the shared wavenumber axis; every curve is one entry of
     ``subplots[].curves`` with ``{name, kind, p}`` and ``p`` aligned to ``k``.
+    One or two panels get a single tall column each; three or more share two
+    columns, so a long lead list does not become one endless narrow strip.
     """
     if not k or not subplots:
         return (
@@ -82,10 +84,17 @@ def spectrum_svg(
     log_kmin, log_kmax = math.log10(kmin), math.log10(kmax)
 
     left, right, top0 = 52, 12, 26
-    plot_w = width - left - right
+    n = len(subplots)
+    cols = 2 if n >= 3 else 1
+    rows = (n + cols - 1) // cols
+    gap = 24
+    col_w = (width - left - right - gap * (cols - 1)) / cols
     label_h = 18
+    # one panel alone gets room; with two columns each panel is narrower, so a
+    # little less height keeps the shape of the plot reasonable.
+    row_h = 210 if cols == 1 else 168
     stride = row_h + 26
-    out = _head(width, stride * len(subplots) + top0 + 20, title)
+    out = _head(width, top0 + rows * stride + 20, title)
 
     def x_at(kk: float) -> float:
         if log_kmax - log_kmin <= 0:
@@ -101,23 +110,26 @@ def spectrum_svg(
     color_index = 0
     seen: dict[str, str] = {}
     for i, sp in enumerate(subplots):
-        top = top0 + i * stride
+        col = i % cols
+        row = i // cols
+        x0 = left + col * (col_w + gap)
+        top = top0 + row * stride
         bottom = top + row_h - label_h - 8
         # panel frame + grid
-        out.append(f'<rect x="{left}" y="{top}" width="{plot_w}" height="{row_h - label_h - 8}" fill="#fbfcfe"/>')
-        out.append(f'<text x="{left}" y="{top - 5}" font-weight="600" fill="{INK}">{_esc(sp["label"])}</text>')
+        out.append(f'<rect x="{x0}" y="{top}" width="{col_w}" height="{row_h - label_h - 8}" fill="#fbfcfe"/>')
+        out.append(f'<text x="{x0}" y="{top - 5}" font-weight="600" fill="{INK}">{_esc(sp["label"])}</text>')
         # x ticks (decades), y ticks (decades)
         for decade in range(int(math.floor(log_kmin)), int(math.ceil(log_kmax)) + 1):
             kk = 10.0 ** decade
             if kmin <= kk <= kmax:
-                x = x_at(kk)
+                x = x0 + (math.log10(kk) - log_kmin) / (log_kmax - log_kmin) * col_w
                 out.append(f'<line x1="{x:.1f}" y1="{top}" x2="{x:.1f}" y2="{bottom}" stroke="{GRID}"/>')
                 out.append(f'<text x="{x:.1f}" y="{bottom + 12}" text-anchor="middle" fill="{MUTED}">{kk:g}</text>')
         for kk in (2.0, 5.0):
             for m in range(int(math.floor(log_kmin)), int(math.ceil(log_kmax))):
                 tick = kk * 10.0 ** m
                 if kmin < tick < kmax:
-                    x = x_at(tick)
+                    x = x0 + (math.log10(tick) - log_kmin) / (log_kmax - log_kmin) * col_w
                     out.append(f'<line x1="{x:.1f}" y1="{top}" x2="{x:.1f}" y2="{bottom}" stroke="{GRID}" stroke-width="0.6"/>')
         for decade in range(int(math.floor(math.log10(ylo))),
                             int(math.ceil(math.log10(yhi))) + 1):
@@ -125,8 +137,9 @@ def spectrum_svg(
             if ylo <= p <= yhi:
                 y = y_at(p)
                 tick = f"{p:.0e}" if p >= 10000 else f"{p:g}"
-                out.append(f'<line x1="{left}" y1="{y:.1f}" x2="{left + plot_w}" y2="{y:.1f}" stroke="{GRID}"/>')
-                out.append(f'<text x="{left - 4}" y="{y + 3:.1f}" text-anchor="end" fill="{MUTED}">{tick}</text>')
+                out.append(f'<line x1="{x0}" y1="{y:.1f}" x2="{x0 + col_w}" y2="{y:.1f}" stroke="{GRID}"/>')
+                if col == 0:  # the second column shares the same y range
+                    out.append(f'<text x="{x0 - 4}" y="{y + 3:.1f}" text-anchor="end" fill="{MUTED}">{tick}</text>')
         # curves
         for c in sp["curves"]:
             pts = c.get("p") or []
@@ -145,7 +158,8 @@ def spectrum_svg(
             for kk, pp in zip(k, pts):
                 if pp is None or pp <= 0 or not (ylo <= pp <= yhi):
                     continue
-                coords.append(f"{x_at(kk):.1f},{y_at(pp):.1f}")
+                x = x0 + (math.log10(kk) - log_kmin) / (log_kmax - log_kmin) * col_w
+                coords.append(f"{x:.1f},{y_at(pp):.1f}")
             if len(coords) > 1:
                 out.append(
                     f'<polyline points="{" ".join(coords)}" fill="none" stroke="{stroke}" '
@@ -154,7 +168,7 @@ def spectrum_svg(
                 )
         # legend row under the panel (inside its own stride slot)
         ly = bottom + 14
-        x = left
+        x = x0
         for c in sp["curves"]:
             stroke = OBS if c.get("kind") == "obs" else seen.get(c["name"], "#888")
             out.append(f'<line x1="{x}" y1="{ly}" x2="{x + 14}" y2="{ly}" stroke="{stroke}" '
@@ -163,12 +177,11 @@ def spectrum_svg(
             x += 18 + len(str(c["name"])) * 6.2 + 10
 
     out.append(
-        f'<text x="{left}" y="{stride * len(subplots) + top0 + 14}" fill="{MUTED}">'
+        f'<text x="{left}" y="{top0 + rows * stride + 14}" fill="{MUTED}">'
         f"wavenumber k (1/{'grid'}) — power per ring, log-log</text>"
     )
     out.append("</svg>")
     return "".join(out)
-
 
 def failure(width: int = 780) -> str:
     return (
