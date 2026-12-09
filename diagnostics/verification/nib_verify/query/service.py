@@ -48,7 +48,9 @@ def query_scores(
     try:
         spec = spec_for(method)
         if spec.view:
-            raise QueryError(f"{method!r} is a view, not a metric - ask /api/spectrum for it")
+            raise QueryError(
+                f"{method!r} is a view, not a metric - ask /api/spectrum for it"
+            )
     except KeyError as exc:
         raise QueryError(str(exc)) from None
     filters = _translate(s or {})

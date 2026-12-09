@@ -98,13 +98,15 @@ def spectrum_svg(
 
     def x_at(kk: float) -> float:
         if log_kmax - log_kmin <= 0:
-            return left + plot_w / 2
-        return left + (math.log10(kk) - log_kmin) / (log_kmax - log_kmin) * plot_w
+            return left + col_w / 2
+        return left + (math.log10(kk) - log_kmin) / (log_kmax - log_kmin) * col_w
 
     def y_at(p: float) -> float:
-        t = (math.log10(p) - math.log10(ylo)) / (
-            math.log10(yhi) - math.log10(ylo)
-        ) if p > 0 else 0.0
+        t = (
+            (math.log10(p) - math.log10(ylo)) / (math.log10(yhi) - math.log10(ylo))
+            if p > 0
+            else 0.0
+        )
         return top + row_h - label_h - 8 - t * (row_h - label_h - 20)
 
     color_index = 0
@@ -116,30 +118,48 @@ def spectrum_svg(
         top = top0 + row * stride
         bottom = top + row_h - label_h - 8
         # panel frame + grid
-        out.append(f'<rect x="{x0}" y="{top}" width="{col_w}" height="{row_h - label_h - 8}" fill="#fbfcfe"/>')
-        out.append(f'<text x="{x0}" y="{top - 5}" font-weight="600" fill="{INK}">{_esc(sp["label"])}</text>')
+        out.append(
+            f'<rect x="{x0}" y="{top}" width="{col_w}" height="{row_h - label_h - 8}" fill="#fbfcfe"/>'
+        )
+        out.append(
+            f'<text x="{x0}" y="{top - 5}" font-weight="600" fill="{INK}">{_esc(sp["label"])}</text>'
+        )
         # x ticks (decades), y ticks (decades)
         for decade in range(int(math.floor(log_kmin)), int(math.ceil(log_kmax)) + 1):
-            kk = 10.0 ** decade
+            kk = 10.0**decade
             if kmin <= kk <= kmax:
                 x = x0 + (math.log10(kk) - log_kmin) / (log_kmax - log_kmin) * col_w
-                out.append(f'<line x1="{x:.1f}" y1="{top}" x2="{x:.1f}" y2="{bottom}" stroke="{GRID}"/>')
-                out.append(f'<text x="{x:.1f}" y="{bottom + 12}" text-anchor="middle" fill="{MUTED}">{kk:g}</text>')
+                out.append(
+                    f'<line x1="{x:.1f}" y1="{top}" x2="{x:.1f}" y2="{bottom}" stroke="{GRID}"/>'
+                )
+                out.append(
+                    f'<text x="{x:.1f}" y="{bottom + 12}" text-anchor="middle" fill="{MUTED}">{kk:g}</text>'
+                )
         for kk in (2.0, 5.0):
             for m in range(int(math.floor(log_kmin)), int(math.ceil(log_kmax))):
-                tick = kk * 10.0 ** m
+                tick = kk * 10.0**m
                 if kmin < tick < kmax:
-                    x = x0 + (math.log10(tick) - log_kmin) / (log_kmax - log_kmin) * col_w
-                    out.append(f'<line x1="{x:.1f}" y1="{top}" x2="{x:.1f}" y2="{bottom}" stroke="{GRID}" stroke-width="0.6"/>')
-        for decade in range(int(math.floor(math.log10(ylo))),
-                            int(math.ceil(math.log10(yhi))) + 1):
-            p = 10.0 ** decade
+                    x = (
+                        x0
+                        + (math.log10(tick) - log_kmin) / (log_kmax - log_kmin) * col_w
+                    )
+                    out.append(
+                        f'<line x1="{x:.1f}" y1="{top}" x2="{x:.1f}" y2="{bottom}" stroke="{GRID}" stroke-width="0.6"/>'
+                    )
+        for decade in range(
+            int(math.floor(math.log10(ylo))), int(math.ceil(math.log10(yhi))) + 1
+        ):
+            p = 10.0**decade
             if ylo <= p <= yhi:
                 y = y_at(p)
                 tick = f"{p:.0e}" if p >= 10000 else f"{p:g}"
-                out.append(f'<line x1="{x0}" y1="{y:.1f}" x2="{x0 + col_w}" y2="{y:.1f}" stroke="{GRID}"/>')
+                out.append(
+                    f'<line x1="{x0}" y1="{y:.1f}" x2="{x0 + col_w}" y2="{y:.1f}" stroke="{GRID}"/>'
+                )
                 if col == 0:  # the second column shares the same y range
-                    out.append(f'<text x="{x0 - 4}" y="{y + 3:.1f}" text-anchor="end" fill="{MUTED}">{tick}</text>')
+                    out.append(
+                        f'<text x="{x0 - 4}" y="{y + 3:.1f}" text-anchor="end" fill="{MUTED}">{tick}</text>'
+                    )
         # curves
         for c in sp["curves"]:
             pts = c.get("p") or []
@@ -164,16 +184,20 @@ def spectrum_svg(
                 out.append(
                     f'<polyline points="{" ".join(coords)}" fill="none" stroke="{stroke}" '
                     f'stroke-width="{width_l}" stroke-dasharray="{dash if dash else None}"'
-                    f'>{"" if dash else ""}</polyline>'
+                    f">{'' if dash else ''}</polyline>"
                 )
         # legend row under the panel (inside its own stride slot)
         ly = bottom + 14
         x = x0
         for c in sp["curves"]:
             stroke = OBS if c.get("kind") == "obs" else seen.get(c["name"], "#888")
-            out.append(f'<line x1="{x}" y1="{ly}" x2="{x + 14}" y2="{ly}" stroke="{stroke}" '
-                       f'stroke-width="1.6" stroke-dasharray="{4 if c.get("kind") == "obs" else None}"/>')
-            out.append(f'<text x="{x + 18}" y="{ly + 3}" fill="{MUTED}">{_esc(c["name"])}</text>')
+            out.append(
+                f'<line x1="{x}" y1="{ly}" x2="{x + 14}" y2="{ly}" stroke="{stroke}" '
+                f'stroke-width="1.6" stroke-dasharray="{4 if c.get("kind") == "obs" else None}"/>'
+            )
+            out.append(
+                f'<text x="{x + 18}" y="{ly + 3}" fill="{MUTED}">{_esc(c["name"])}</text>'
+            )
             x += 18 + len(str(c["name"])) * 6.2 + 10
 
     out.append(
@@ -182,6 +206,7 @@ def spectrum_svg(
     )
     out.append("</svg>")
     return "".join(out)
+
 
 def failure(width: int = 780) -> str:
     return (

@@ -51,9 +51,9 @@ from ..core.metrics import list_metrics as metric_list
 from ..core.planner import plan as plan_tasks
 from ..core.planner import planned_runs
 from ..query.integrity import daily_series, day_detail, integrity
+from ..query.service import QueryError, available_expansions, query_scores
 from ..query.spectrum import SpectrumError, spectrum_payload
 from ..report.spectrum import spectrum_svg
-from ..query.service import QueryError, available_expansions, query_scores
 from ..runner.executor import RunRef, run_tasks
 from ..runner.lock import Locked, SingleInstanceLock
 from ..store.db import Store

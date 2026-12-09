@@ -714,7 +714,8 @@ def test_the_defaults_come_off_the_config_and_not_off_the_clock(page, live_serve
 
     total = page.page.eval_on_selector_all("#q-leads button", "els => els.length")
     pressed = page.page.eval_on_selector_all(
-        "#q-leads button[aria-pressed=true]", "els => els.length")
+        "#q-leads button[aria-pressed=true]", "els => els.length"
+    )
     assert total and pressed == total, (pressed, total)
     assert page.page.text_content("#tab-results").count("Lead") >= 1, (
         "the lead control says what it is"

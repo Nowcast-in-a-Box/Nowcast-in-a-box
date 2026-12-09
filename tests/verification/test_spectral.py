@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
-
 from nib_verify.core import quantities as Q
 from nib_verify.core.metrics import spec_for
 from nib_verify.query.service import QueryError, query_scores
@@ -66,10 +65,16 @@ def test_query_aggregates_spectral_by_mean():
         "valid_time": "2026-01-01T01:00:00Z",
         "lead_minutes": 60,
     }
-    s.upsert("spectral", {**base, "init_time": "2026-01-01T00:00:00Z"},
-             {"value": 3.0, "n_valid": 100.0})
-    s.upsert("spectral", {**base, "init_time": "2026-01-01T01:00:00Z"},
-             {"value": 5.0, "n_valid": 120.0})
+    s.upsert(
+        "spectral",
+        {**base, "init_time": "2026-01-01T00:00:00Z"},
+        {"value": 3.0, "n_valid": 100.0},
+    )
+    s.upsert(
+        "spectral",
+        {**base, "init_time": "2026-01-01T01:00:00Z"},
+        {"value": 5.0, "n_valid": 120.0},
+    )
     s.commit()
     rows = query_scores(s, None, method="ralsd", s={"group_id": "g1"})["records"]
     assert rows[0]["value"] == pytest.approx(4.0)  # mean, not sum
@@ -99,26 +104,38 @@ def test_spectrum_payload_builds_subplots():
     assert any(c["kind"] == "fcst" for c in sub["curves"])
 
 
-
 def test_ssim_reuses_moments_sums_and_equals_one_for_identical_fields():
     from nib_verify.core.metrics import ssim
+
     # identical field: mean 2, var 1 -> SSIM = 1
     N = 100.0
     assert ssim(N, 2 * N, 2 * N, 5 * N, 5 * N, 5 * N) == pytest.approx(1.0, abs=1e-6)
 
 
 def test_ssim_is_aggregated_by_sum_merging():
-    from nib_verify.core.metrics import ssim
-    from nib_verify.store.db import Store
     from nib_verify.query.service import query_scores
+    from nib_verify.store.db import Store
+
     s = Store(":memory:")
     base = {"group_id": "g1", "member": "m1", "lead_minutes": 10}
-    s.upsert("moments", {**base, "init_time": "2026-01-01T00:00:00Z",
-                         "valid_time": "2026-01-01T00:10:00Z"},
-             {"T": 10.0, "MX": 20.0, "MY": 20.0, "SX": 50.0, "SY": 50.0, "SXY": 50.0})
-    s.upsert("moments", {**base, "init_time": "2026-01-01T01:00:00Z",
-                         "valid_time": "2026-01-01T01:10:00Z"},
-             {"T": 20.0, "MX": 40.0, "MY": 40.0, "SX": 100.0, "SY": 100.0, "SXY": 100.0})
+    s.upsert(
+        "moments",
+        {
+            **base,
+            "init_time": "2026-01-01T00:00:00Z",
+            "valid_time": "2026-01-01T00:10:00Z",
+        },
+        {"T": 10.0, "MX": 20.0, "MY": 20.0, "SX": 50.0, "SY": 50.0, "SXY": 50.0},
+    )
+    s.upsert(
+        "moments",
+        {
+            **base,
+            "init_time": "2026-01-01T01:00:00Z",
+            "valid_time": "2026-01-01T01:10:00Z",
+        },
+        {"T": 20.0, "MX": 40.0, "MY": 40.0, "SX": 100.0, "SY": 100.0, "SXY": 100.0},
+    )
     s.commit()
     rows = query_scores(s, None, method="ssim", s={"group_id": "g1"})["records"]
     # merged statistics: T=30, mean 2, var 1 -> SSIM = 1

@@ -439,8 +439,7 @@ class Store:
         values = list(VALUE_COLUMNS[family])
 
         select = ", ".join(
-            [_selected(c) for c in cols]
-            + [f"{_agg(v, family)} AS {v}" for v in values]
+            [_selected(c) for c in cols] + [f"{_agg(v, family)} AS {v}" for v in values]
         )
         sql = f"SELECT {select} FROM {TABLE_OF[family]}"
         where, params = _build_where(filters or {})

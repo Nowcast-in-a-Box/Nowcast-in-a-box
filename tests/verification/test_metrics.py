@@ -108,7 +108,13 @@ def test_every_metric_declares_the_columns_it_needs():
     for name, spec in REGISTRY.items():
         assert spec.columns, f"{name} declares no columns"
         assert set(spec.columns) <= allowed, f"{name} wants unknown columns"
-        assert spec.family in {"yes_or_no", "continuous", "moments", "spatial", "spectral"}
+        assert spec.family in {
+            "yes_or_no",
+            "continuous",
+            "moments",
+            "spatial",
+            "spectral",
+        }
 
 
 def test_compute_reads_a_row_dict():

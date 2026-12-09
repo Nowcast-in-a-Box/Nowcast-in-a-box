@@ -10,7 +10,7 @@ endpoint never learns where the fields came from.
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
-from typing import Any
+from typing import Any, Sequence
 
 from ..access.base import FieldAccess, FieldUnavailable
 from ..config.schema import VerificationConfig
@@ -123,25 +123,39 @@ def spectrum_payload(
     def add_curve(subplot: dict, *, name: str, kind: str, field, valid_time) -> None:
         nonlocal k_ref
         if field is None:
-            subplot["curves"].append({"name": name, "kind": kind, "k": [], "p": [], "empty": True})
+            subplot["curves"].append(
+                {"name": name, "kind": kind, "k": [], "p": [], "empty": True}
+            )
             return
         try:
             aligned, _, _ = align_pair(field, field, target)
             k, p = spectrum(aligned)
         except Exception:
-            subplot["curves"].append({"name": name, "kind": kind, "k": [], "p": [], "empty": True})
+            subplot["curves"].append(
+                {"name": name, "kind": kind, "k": [], "p": [], "empty": True}
+            )
             return
         if k_ref is None:
             k_ref = k
-        subplot["curves"].append({"name": name, "kind": kind, "k": k, "p": p, "empty": False,
-                                  "valid": valid_time.isoformat()})
+        subplot["curves"].append(
+            {
+                "name": name,
+                "kind": kind,
+                "k": k,
+                "p": p,
+                "empty": False,
+                "valid": valid_time.isoformat(),
+            }
+        )
 
     if group_by == "lead":
         for lead in leads:
             init = t - timedelta(minutes=lead) if time_type == "valid" else t
             valid = t if time_type == "valid" else t + timedelta(minutes=lead)
             subplot = {"label": f"lead {lead}", "curves": []}
-            add_curve(subplot, name="obs", kind="obs", field=obs_at(valid), valid_time=valid)
+            add_curve(
+                subplot, name="obs", kind="obs", field=obs_at(valid), valid_time=valid
+            )
             for member in members:
                 fc = forecast(member, init, lead)
                 add_curve(subplot, name=member, kind="fcst", field=fc, valid_time=valid)
@@ -153,9 +167,21 @@ def spectrum_payload(
                 init = t - timedelta(minutes=lead) if time_type == "valid" else t
                 valid = t if time_type == "valid" else t + timedelta(minutes=lead)
                 fc = forecast(member, init, lead)
-                add_curve(subplot, name=f"{member} +{lead}", kind="fcst", field=fc, valid_time=valid)
+                add_curve(
+                    subplot,
+                    name=f"{member} +{lead}",
+                    kind="fcst",
+                    field=fc,
+                    valid_time=valid,
+                )
                 obs = obs_at(valid)
-                add_curve(subplot, name=f"obs@{valid.strftime('%H%M')}", kind="obs", field=obs, valid_time=valid)
+                add_curve(
+                    subplot,
+                    name=f"obs@{valid.strftime('%H%M')}",
+                    kind="obs",
+                    field=obs,
+                    valid_time=valid,
+                )
             subplots.append(subplot)
 
     k = k_ref or []
@@ -169,6 +195,3 @@ def spectrum_payload(
         "k": k,
         "subplots": subplots,
     }
-
-
-

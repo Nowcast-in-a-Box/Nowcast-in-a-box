@@ -196,6 +196,8 @@ class MetricSpec:
             return float(self.fn(*args))
         except (TypeError, ValueError, ZeroDivisionError):
             return NAN
+
+
 _CONT = FAMILY_OF["continuous"].columns
 _YES = FAMILY_OF["yes_or_no"].columns
 _MOM = FAMILY_OF["moments"].columns
@@ -219,20 +221,22 @@ REGISTRY: dict[str, MetricSpec] = {
     "corr": MetricSpec("corr", "moments", _MOM, corr, "Correlation"),
     # spatial — a threshold and a neighbourhood
     "fss": MetricSpec("fss", "spatial", _SPA, fss, "Fractions skill score"),
-      # spectral — one score per frame, no threshold and no neighbourhood
-      "ralsd": MetricSpec(
-          "ralsd", "spectral", ("value",), lambda value: value, "Spectral distance"
-      ),
-      # psd — a view, not a score: it has no aggregate and is answered
-      # by /api/spectrum rather than by the scores query.
-      "psd": MetricSpec(
-          "psd", "spectral", ("value",), lambda value: value,
-          "Power spectral density", view=True
-      ),
-      # moments — ssim is another function of the same six sums corr reads
-      "ssim": MetricSpec(
-          "ssim", "moments", _MOM, ssim, "Structural similarity"
-      ),
+    # spectral — one score per frame, no threshold and no neighbourhood
+    "ralsd": MetricSpec(
+        "ralsd", "spectral", ("value",), lambda value: value, "Spectral distance"
+    ),
+    # psd — a view, not a score: it has no aggregate and is answered
+    # by /api/spectrum rather than by the scores query.
+    "psd": MetricSpec(
+        "psd",
+        "spectral",
+        ("value",),
+        lambda value: value,
+        "Power spectral density",
+        view=True,
+    ),
+    # moments — ssim is another function of the same six sums corr reads
+    "ssim": MetricSpec("ssim", "moments", _MOM, ssim, "Structural similarity"),
 }
 
 #: metrics whose storage key carries a level, and those that carry a window
