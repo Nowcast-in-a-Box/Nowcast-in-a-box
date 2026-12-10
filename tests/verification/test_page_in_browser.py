@@ -367,7 +367,7 @@ def test_changing_metric_or_config_redraws_that_selection(page, live_server):
     seed_run(live_server, "vil-mae")
     page.load(live_server)
     page.page.select_option("#q-config", "vil-test")
-    page.page.click('#q-methods button:text-is("ts")')
+    page.page.click('#q-methods button:text-is("TS")')
     page.page.wait_for_function("""() => {
           const img = document.querySelector('#chart');
           const src = img && (img.getAttribute('src') || '');
@@ -413,8 +413,8 @@ def test_a_late_metric_response_cannot_replace_the_latest_chart(page, live_serve
           };
           window.__releaseHeldScores = () => Promise.all(held.splice(0).map(run => run()));
         }""")
-    page.page.click('#q-methods button:text-is("bias")')
-    page.page.click('#q-methods button:text-is("mae")')
+    page.page.click('#q-methods button:text-is("BIAS")')
+    page.page.click('#q-methods button:text-is("MAE")')
     page.page.wait_for_function("""() => {
           const img = document.querySelector('#chart');
           const src = img && (img.getAttribute('src') || '');
@@ -617,10 +617,10 @@ def test_the_form_redraws_at_once_and_the_filters_wait_for_the_button(
     first = page.page.locator("#chart").get_attribute("src")
 
     # a filter: no redraw until the button
-    page.page.fill("#q-lead-from", "20")
+    page.page.click('#q-leads button:text-is("20")')
     page.page.wait_for_timeout(600)
     assert page.page.locator("#chart").get_attribute("src") == first, (
-        "typing in a filter started a query"
+        "clicking a lead chip started a query"
     )
 
     # the form: a redraw with no button
@@ -647,7 +647,7 @@ def test_the_parameter_row_is_the_list_the_family_reads(page, live_server):
     assert "half window" not in page.text()
 
     # a continuous metric has neither
-    page.page.click('#q-methods button:text-is("mae")')
+    page.page.click('#q-methods button:text-is("MAE")')
     page.page.wait_for_timeout(300)
     assert page.page.locator("#q-params .chip").count() == 0
     assert "no parameters" in page.text()
@@ -666,7 +666,7 @@ def test_a_metric_with_two_parameters_shows_both_rows(page, live_server):
     page.load(live_server).tab("results")
     page.page.wait_for_timeout(700)
 
-    page.page.click('#q-methods button:text-is("fss")')
+    page.page.click('#q-methods button:text-is("FSS")')
     page.page.wait_for_timeout(400)
     rows = page.page.eval_on_selector_all(
         "#q-params .who", "e => e.map(x => x.textContent)"
@@ -712,11 +712,13 @@ def test_the_defaults_come_off_the_config_and_not_off_the_clock(page, live_serve
     page.load(live_server).tab("results")
     page.page.wait_for_timeout(700)
 
-    lead_from = page.page.eval_on_selector("#q-lead-from", "e => Number(e.value)")
-    lead_to = page.page.eval_on_selector("#q-lead-to", "e => Number(e.value)")
-    assert lead_from <= lead_to and lead_to > 0, (lead_from, lead_to)
-    assert page.page.text_content("#tab-results").count("minutes") >= 1, (
-        "the lead boxes say what they are measured in"
+    total = page.page.eval_on_selector_all("#q-leads button", "els => els.length")
+    pressed = page.page.eval_on_selector_all(
+        "#q-leads button[aria-pressed=true]", "els => els.length"
+    )
+    assert total and pressed == total, (pressed, total)
+    assert page.page.text_content("#tab-results").count("Lead") >= 1, (
+        "the lead control says what it is"
     )
     # The range is chosen in a panel of our own, and the panel is the only place
     # it can be accepted. The browser's picker draws its own footer -- Today, and

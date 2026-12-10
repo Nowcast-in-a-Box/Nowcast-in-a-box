@@ -34,6 +34,11 @@ class Family:
     needs and which is not the same question as how many rows there are.
     ``extra_key`` is what makes the key shape differ between families — a
     threshold, a neighbourhood, or neither.
+
+    ``mean_columns`` are columns aggregated by ``AVG`` instead of ``SUM`` —
+    for the final-value families (spectral), where the stored number is
+    already a score and the only honest time aggregation is the mean of
+    scores, not their sum.
     """
 
     name: str
@@ -41,6 +46,7 @@ class Family:
     columns: tuple[str, ...]
     samples: tuple[str, ...]
     extra_key: tuple[str, ...] = ()
+    mean_columns: tuple[str, ...] = ()
     added_by_default: bool = False
 
     @property
@@ -82,8 +88,18 @@ FAMILIES: tuple[Family, ...] = (
         ("level", "half_window"),
         added_by_default=True,
     ),
-    Family("moments", "Moments", ("T", "MX", "MY", "SX", "SY", "SXY"), ("T",)),
+    #: moments holds every key-less scalar block: the correlation/SSIM six
+    #: sums, plus the spectral-distance score (``value``) — the same row,
+    #: different columns, and the only one aggregated by mean, not by sum.
+    Family(
+        "moments",
+        "Moments",
+        ("T", "MX", "MY", "SX", "SY", "SXY", "value"),
+        ("T",),
+        mean_columns=("value",),
+    ),
 )
+
 
 FAMILY_OF: dict[str, Family] = {f.name: f for f in FAMILIES}
 
@@ -252,6 +268,79 @@ def box_sum(a: np.ndarray, half_window: int) -> np.ndarray:
     )
 
 
+#: how much of the k axis is kept: the high-k rings are noise-dominated, so a
+#: score that reads them reads mostly noise. Three quarters of the Nyquist
+#: wavenumber is a declared number rather than a tuned one.
+K_CAP_FRACTION = 0.75
+
+#: a frame has to be this much valid before its RALSD is worth keeping: a nearly
+#: empty field has a spectrum of its own noise, and averaging it in would drag
+#: every honest score towards the same small number.
+SPECTRAL_MIN_COVERAGE = 0.05
+
+
+def radial_power_spectrum(field: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Radially averaged power spectrum of one field.
+
+    Returns ``(k, P)`` over integer radial wavenumbers ``k = 1..k_max`` with
+    ``k_max = 0.75 * nyquist`` of the shorter side. Each ring is averaged over
+    all directions, so ``P[k-1]`` is the mean power of one scale, not one bin.
+    The field's own valid mean is removed first (that is the standard
+    centring, and it is what makes the DC bin mean nothing).
+    """
+    f = np.asarray(field, dtype=float)
+    valid = np.isfinite(f)
+    f = np.where(valid, f, 0.0)
+    if valid.any():
+        f = f - f[valid].mean()
+    ny, nx = f.shape
+    k_max = max(1, int(K_CAP_FRACTION * min(ny, nx) / 2))
+    ky = np.fft.fftfreq(ny)[:, None] * ny
+    kx = np.fft.fftfreq(nx)[None, :] * nx
+    K = np.sqrt(kx**2 + ky**2)
+    P = np.abs(np.fft.fft2(f)) ** 2
+    kint = np.round(K).astype(int)
+    ks: list[int] = []
+    ps: list[float] = []
+    for k in range(1, k_max + 1):
+        m = kint == k
+        if m.sum() >= 4:
+            ks.append(k)
+            ps.append(float(P[m].mean()))
+    return np.array(ks), np.array(ps)
+
+
+def ralsd(
+    truth: np.ndarray, prediction: np.ndarray, valid: np.ndarray
+) -> dict[str, float]:
+    """Spectral distance of one frame pair, over the original spectrum.
+
+    ``value = sqrt(mean_k (10 log10 P_t/P_f)^2)`` in dB over the radially
+    averaged power spectra of the two fields, every integer wavenumber
+    weighted equally — no band sampling, no Laplacian re-weighting (the
+    per-band ratio form would cancel any common weight anyway).
+    """
+    t = np.asarray(truth, dtype=float)
+    p = np.asarray(prediction, dtype=float)
+    n_valid = float(np.count_nonzero(valid))
+    total = float(valid.size)
+    if total == 0 or n_valid / total < SPECTRAL_MIN_COVERAGE:
+        return {"value": 0.0, "n_valid": 0.0}
+    kt, pt = radial_power_spectrum(t)
+    kp, pp = radial_power_spectrum(p)
+    # align the two spectra onto a shared k axis, then the ratio band by band
+    k = np.intersect1d(kt, kp)
+    it = np.searchsorted(kt, k)
+    ip = np.searchsorted(kp, k)
+    pt = pt[it]
+    pp = pp[ip]
+    both = (pt > 0) & (pp > 0)
+    if not bool(both.any()):
+        return {"value": 0.0, "n_valid": 0.0}
+    value = float(np.sqrt(np.mean((10 * np.log10(pt[both] / pp[both])) ** 2)))
+    return {"value": value, "n_valid": n_valid}
+
+
 def accumulate(
     truth: np.ndarray,
     prediction: np.ndarray,
@@ -285,7 +374,10 @@ def accumulate(
                 float(lv): categorical(truth, prediction, lv, valid) for lv in levels
             }
         elif spec.name == "moments":
-            out[family] = moments(truth, prediction, valid)
+            m = moments(truth, prediction, valid)
+            r = ralsd(truth, prediction, valid)
+            m["value"] = r["value"] if r["n_valid"] > 0 else None
+            out[family] = m
         else:
             out[family] = continuous(truth, prediction, valid)
     return out

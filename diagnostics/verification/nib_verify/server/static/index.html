@@ -62,7 +62,7 @@
         <label class="tiny muted">Parameters</label>
         <div id="q-params"></div>
 
-        <label class="tiny muted" style="display:block; margin-top:12px">Init time (last 7 days by default)</label>
+        <label class="tiny muted" id="q-init-label" style="display:block; margin-top:12px">Init time (last 7 days by default)</label>
         <div class="chips" id="q-init-quick" style="margin-top:6px"></div>
         <!-- The browser's own date picker cannot be changed: it draws its own
              footer, with Today and Clear on it and no way to say done. So the
@@ -82,30 +82,63 @@
           </div>
         </div>
 
-        <div class="row" style="gap:10px; margin-top:10px; align-items:flex-end">
-          <div class="field" style="flex:1 1 0; min-width:0">
-            <label class="tiny" for="q-lead-from">Lead from (min)</label>
-            <input type="number" id="q-lead-from" min="0" step="1" placeholder="all">
+        <div class="field" style="margin-top:10px">
+            <div class="row" style="justify-content:space-between; align-items:center">
+              <label class="tiny muted">Lead (min)</label>
+              <span class="row" style="gap:6px">
+                <button class="chip" id="btn-leads-all" type="button" style="padding:1px 9px; font-size:10px">select all</button>
+                <button class="chip" id="btn-leads-clear" type="button" style="padding:1px 9px; font-size:10px">clear all</button>
+              </span>
+            </div>
+            <div class="chips" id="q-leads" style="margin-top:4px; gap:3px"></div>
           </div>
-          <div class="field" style="flex:1 1 0; min-width:0">
-            <label class="tiny" for="q-lead-to">to (min)</label>
-            <input type="number" id="q-lead-to" min="0" step="1" placeholder="all">
+
+        <div id="spectrum-controls" hidden style="margin-top:12px">
+          <label class="tiny muted">Time type</label>
+          <div class="chips" id="spectrum-time-type" style="margin:4px 0">
+            <button class="chip" type="button" data-type="valid">valid time</button>
+            <button class="chip" type="button" data-type="init">init time</button>
+          </div>
+          <label class="tiny" id="spectrum-time-label">Valid time</label>
+          <!-- The browser's own picker cannot be changed: it draws its own
+               footer and no way to say done. The value lives in a hidden
+               field and the panel is ours, with the one button it was
+               missing on it. -->
+          <input type="hidden" id="spectrum-time">
+          <button type="button" id="btn-spectrum-time" class="range-button"
+                  title="Choose the spectrum time"></button>
+          <div id="spectrum-time-panel" class="popup" hidden>
+            <div class="popup-row"><span class="tiny muted">time</span>
+              <span class="seg" id="spectrum-time-fields"></span></div>
+            <div class="popup-foot">
+              <button class="chip primary" type="button" id="btn-spectrum-time-ok">OK</button>
+            </div>
+          </div>
+          <div class="row" style="gap:10px; margin-top:10px; align-items:flex-end">
+            <div class="field" style="flex:1 1 0; min-width:0">
+              <label class="tiny" for="spectrum-group">Group by</label>
+              <select id="spectrum-group">
+                <option value="lead">lead</option>
+                <option value="member">member</option>
+              </select>
+            </div>
+            <button class="act" id="btn-spectrum" style="flex:0 0 auto">Show spectra</button>
           </div>
         </div>
 
-        <div class="row" style="gap:10px; margin-top:12px; align-items:flex-end">
-          <div class="field" style="flex:1 1 0; min-width:0">
-            <label for="q-axis">Along</label>
-            <select id="q-axis">
-              <option value="lead_minutes">lead minutes</option>
-              <option value="init_time">init time</option>
-              <option value="hour">hour of init</option>
-              <option value="init_time+lead_minutes">init &times; lead</option>
-            </select>
+          <div class="row" style="gap:10px; margin-top:12px; align-items:flex-end">
+            <div class="field" style="flex:1 1 0; min-width:0">
+              <label for="q-axis">Along</label>
+              <select id="q-axis">
+                <option value="lead_minutes">lead minutes</option>
+                <option value="init_time">init time</option>
+                <option value="hour">hour of init</option>
+                <option value="init_time+lead_minutes">init &times; lead</option>
+              </select>
+            </div>
+            <button class="act" id="btn-query" style="flex:0 0 auto">Run query</button>
           </div>
-          <button class="act" id="btn-query" style="flex:0 0 auto">Run query</button>
-        </div>
-        <span class="muted tiny" id="query-hint"></span>
+          <span class="muted tiny" id="query-hint"></span>
       </div>
     </div>
 
@@ -124,6 +157,7 @@
             </div>
           </div>
           <img id="chart" alt="chart of the current query" style="width:100%; height:auto; display:block">
+<div id="spectrum-host" hidden></div>
         </div>
         <div id="chart-empty" class="empty">Pick a config and run a query.</div>
         <!-- What the picture is of, and the numbers behind it, below the picture

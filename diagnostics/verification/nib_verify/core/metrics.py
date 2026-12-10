@@ -113,6 +113,36 @@ def corr(T: float, MX: float, MY: float, SX: float, SY: float, SXY: float) -> fl
     return cov / math.sqrt(vx * vy)
 
 
+#: the dynamic range the stabilising constants are scaled to, in the ruler's
+#: unit. dBZ composites run about 0..70; the value is fixed so a stored SSIM can
+#: always be recomputed — the constants are part of the metric's meaning.
+SSIM_L = 70.0
+
+
+def ssim(T: float, MX: float, MY: float, SX: float, SY: float, SXY: float) -> float:
+    """Structural similarity (Wang et al. 2004) from the same six sums corr reads.
+
+    ``SSIM = (2 mx my + C1)(2 cov + C2) / (mx^2 + my^2 + C1)(vx + vy + C2)``
+    with ``C1 = (0.01 L)^2`` and ``C2 = (0.03 L)^2``.  The six sums are additive,
+    so a period answer is the SSIM of the merged statistics — the same trick that
+    makes every other metric here recomputable over any stored window.
+    """
+    if T <= 0:
+        return NAN
+    mx = MX / T
+    my = MY / T
+    cov = SXY / T - mx * my
+    vx = SX / T - mx * mx
+    vy = SY / T - my * my
+    c1 = (0.01 * SSIM_L) ** 2
+    c2 = (0.03 * SSIM_L) ** 2
+    num = (2 * mx * my + c1) * (2 * cov + c2)
+    den = (mx * mx + my * my + c1) * (vx + vy + c2)
+    if den <= 0:
+        return NAN
+    return num / den
+
+
 # ----------------------------------------------------------------------
 # spatial
 # ----------------------------------------------------------------------
@@ -141,6 +171,7 @@ class MetricSpec:
     columns: tuple[str, ...]
     fn: Callable[..., float]
     label: str
+    view: bool = False
 
     @property
     def block(self) -> Family:
@@ -169,7 +200,9 @@ class MetricSpec:
 
 _CONT = FAMILY_OF["continuous"].columns
 _YES = FAMILY_OF["yes_or_no"].columns
-_MOM = FAMILY_OF["moments"].columns
+#: the six sums corr and ssim read; the moments block also carries the
+#: spectral-distance ``value`` column, which ralsd alone reads.
+_MOM = ("T", "MX", "MY", "SX", "SY", "SXY")
 _SPA = FAMILY_OF["spatial"].columns
 
 
@@ -189,6 +222,22 @@ REGISTRY: dict[str, MetricSpec] = {
     "corr": MetricSpec("corr", "moments", _MOM, corr, "Correlation"),
     # spatial — a threshold and a neighbourhood
     "fss": MetricSpec("fss", "spatial", _SPA, fss, "Fractions skill score"),
+    # spectral — one score per frame, no threshold and no neighbourhood
+    "ralsd": MetricSpec(
+        "ralsd", "moments", ("value",), lambda value: value, "Spectral distance"
+    ),
+    # psd — a view, not a score: it has no aggregate and is answered
+    # by /api/spectrum rather than by the scores query.
+    "psd": MetricSpec(
+        "psd",
+        "moments",
+        ("value",),
+        lambda value: value,
+        "Power spectral density",
+        view=True,
+    ),
+    # moments — ssim is another function of the same six sums corr reads
+    "ssim": MetricSpec("ssim", "moments", _MOM, ssim, "Structural similarity"),
 }
 
 #: metrics whose storage key carries a level, and those that carry a window
