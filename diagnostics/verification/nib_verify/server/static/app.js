@@ -803,8 +803,11 @@ function familyInfo(family) {
 }
 
 function familyLabel(family) {
-  const info = familyInfo(family);
-  return info ? info.label : family;
+  // storage families map onto display rows; the moments block shows as
+  // Spatial everywhere (config editor included), never as "Spectral".
+  const shown = ROW_OF[family] || family;
+  const info = familyInfo(shown);
+  return info ? info.label : shown;
 }
 
 function defaultFamilies() {
@@ -1601,7 +1604,7 @@ function renderParams(entry) {
   if (!entry) return mount(host);
   const shown = ["level", "half_window"].filter(k => state.picked[k] !== undefined);
   if (!shown.length) {
-    return mount(host, h("span", { class: "tiny muted" }, `${familyLabel(METHOD_ROW_OF[entry.method] || ROW_OF[entry.family] || entry.family)}: no parameters`));
+    return mount(host, h("span", { class: "tiny muted" }, `${familyLabel(ROW_OF[entry.family] || entry.family)}: no parameters`));
   }
   // Built as one list and mounted once. ``mount`` clears what it is given, so a
   // row mounted per turn of a loop leaves the last row and nothing else -- and a
@@ -2024,16 +2027,13 @@ function renderMetricGroups() {
 // keeps doing the work: a click sets its value and fires change, so nothing
 // downstream has to know that what is being clicked is no longer the select.
 //: rows shown on the review page. Storage families are one per block, but on
-//: screen the spectral scores belong to the spatial family — RALSD and the
+//: screen every spatial score belongs to the spatial family — RALSD and the
 //: spectrum view sit next to FSS, because that is the family they mean. ROW_OF
 //: says which storage family shows up under which row.
 //: moments has no row of its own because its two methods (corr, ssim) both map
 //: to the spatial row; add it back here if a moments method stays home.
-const FAMILY_ROWS = ["continuous", "yes_or_no", "spatial", "spectral"];
-const ROW_OF = { spectral: "spatial" };
-//: method-level overrides: SSIM is a spatial score even though its sums live
-//: in the moments block, so it shows up beside FSS/RALSD/PSD and not beside corr.
-const METHOD_ROW_OF = { ssim: "spatial", corr: "spatial" };
+const FAMILY_ROWS = ["continuous", "yes_or_no", "spatial"];
+const ROW_OF = { moments: "spatial" };
 
 function syncMethodChips() {
   const select = $("#q-method");
@@ -2054,7 +2054,7 @@ function syncMethodChips() {
   }
   const available = ((state.selected || {}).metrics_available) || [];
   let rows = FAMILY_ROWS
-    .map(family => ({ family, items: available.filter(m => (METHOD_ROW_OF[m.method] || ROW_OF[m.family] || m.family) === family) }))
+    .map(family => ({ family, items: available.filter(m => (ROW_OF[m.family] || m.family) === family) }))
     .filter(row => row.items.length);
   if (!rows.length && select.options.length) {
     rows = [{ family: "metrics", items: Array.from(select.options).map(o => ({ method: o.value, label: o.textContent })) }];

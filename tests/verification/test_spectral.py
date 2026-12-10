@@ -1,4 +1,4 @@
-"""The spectral family: RALSD over the original spectrum, stored as one score.
+"""Spectral scores: RALSD over the original spectrum, stored in the moments block.
 
 The stored number is final, not additive — a period answer is the mean of the
 frame scores, so the family aggregates by AVG where every other family sums.
@@ -52,7 +52,7 @@ def test_ralsd_drops_nearly_empty_frames():
 
 def test_spectral_spec_is_paramless():
     spec = spec_for("ralsd")
-    assert spec.family == "spectral"
+    assert spec.family == "moments"
     assert not spec.needs_level and not spec.needs_window
     assert spec_for("psd").view is True
 
@@ -66,14 +66,30 @@ def test_query_aggregates_spectral_by_mean():
         "lead_minutes": 60,
     }
     s.upsert(
-        "spectral",
+        "moments",
         {**base, "init_time": "2026-01-01T00:00:00Z"},
-        {"value": 3.0, "n_valid": 100.0},
+        {
+            "T": 100.0,
+            "MX": 0.0,
+            "MY": 0.0,
+            "SX": 0.0,
+            "SY": 0.0,
+            "SXY": 0.0,
+            "value": 3.0,
+        },
     )
     s.upsert(
-        "spectral",
+        "moments",
         {**base, "init_time": "2026-01-01T01:00:00Z"},
-        {"value": 5.0, "n_valid": 120.0},
+        {
+            "T": 120.0,
+            "MX": 0.0,
+            "MY": 0.0,
+            "SX": 0.0,
+            "SY": 0.0,
+            "SXY": 0.0,
+            "value": 5.0,
+        },
     )
     s.commit()
     rows = query_scores(s, None, method="ralsd", s={"group_id": "g1"})["records"]

@@ -113,7 +113,6 @@ def test_every_metric_declares_the_columns_it_needs():
             "continuous",
             "moments",
             "spatial",
-            "spectral",
         }
 
 

@@ -61,8 +61,8 @@ type packageItem struct {
 var MetricFamilies = map[string]string{
 	"mae": "continuous", "rmse": "continuous", "me": "continuous",
 	"ts": "yes_or_no", "bias": "yes_or_no", "ets": "yes_or_no", "far": "yes_or_no", "pod": "yes_or_no", "dts": "yes_or_no",
-	"fss": "spatial", "corr": "moments", "ssim": "moments",
-	"psd": "spectral", "ralsd": "spectral",
+	"fss": "spatial", "corr": "moments", "ssim": "moments", "ralsd": "moments",
+	"psd": "moments",
 }
 
 func MetricGroups(config map[string]json.RawMessage, data *resources.DataResource) ([]map[string]any, error) {

@@ -7,8 +7,8 @@
 > 状态：设计稿（待上游实现；接口标准以本文为准）
 >
 > 已确认决策：
-> - **D1**：新增 `spectral` 存储族（封闭名单 3 → 4），**显示并入 Spatial 行**，界面无 "Spectral" 字样 ✓
-> - **D2**：`q_spectral` 时间聚合取 **AVG（均值）**，非 SUM ✓
+> - **D1**：谱指标折入 `moments` 无键块（封闭名单保持 4 个），**显示并入 Spatial 行**，界面无 "Spectral" 字样 ✓
+> - **D2**：`q_moments (value column)` 时间聚合取 **AVG（均值）**，非 SUM ✓
 > - **D3**：谱字段获取统一走 access 层（http / mock / stored），代码不写死 provider ✓
 > - **D4**：SSIM 注册进 `moments` 族（复用 corr 的六和，SUM 聚合，L=70 dBZ）✓
 > - **D5**：显示行决策 —— RALSD / PSD / SSIM / CORR 都显示在 **Spatial 行**（存储族各异，前端行映射）✓
@@ -48,11 +48,11 @@ Spatial 行显示（存储族各不相同）：
 
 ## 2. 存储
 
-### 2.1 表 `q_spectral`（RALSD）
+### 2.1 表 `q_moments (value column)`（RALSD）
 
 ```sql
 -- 每 (member, init, lead) 一行；聚合方式 = AVG（标量取平均，非 SUM）
-CREATE TABLE q_spectral (
+CREATE TABLE q_moments (value column) (
     group_id    TEXT NOT NULL,
     member      TEXT NOT NULL,
     init_time   TEXT NOT NULL,     -- ISO UTC
@@ -249,7 +249,7 @@ Spatial 行显示：FSS / RALSD / PSD / SSIM / CORR
 
 ```
 我们定义（本文档）：
-  · q_spectral 表结构 · AVG 聚合语义
+  · q_moments (value column) 表结构 · AVG 聚合语义
   · SSIM 复用 moments 六和 + L=70 口径
   · derive_caliber / CALIBER_VERSION
   · /api/spectrum 契约（§5）
@@ -263,7 +263,7 @@ Spatial 行显示：FSS / RALSD / PSD / SSIM / CORR
 ## 8. 兼容性
 
 ```
-· 新族只增不改：老库无 q_spectral 表 → 按需迁移（同 arrival 表模式）
+· 新族只增不改：老库无 q_moments (value column) 表 → 按需迁移（同 arrival 表模式）
 · REGISTRY 增加 ralsd/psd/ssim，不动既有指标 → 既有查询/前端零影响
 · 显示行映射是前端约定（服务端族名不变）→ 老页面不受影响
 · 老配置的 metrics[] 不含新指标 → 不强制启用，配置侧"只增不改"原则不变

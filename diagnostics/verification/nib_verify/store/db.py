@@ -17,7 +17,7 @@ from ..core.quantities import FAMILIES, FAMILY_OF
 
 ARRIVAL_PATH = Path(__file__).with_name("schema-arrival.sql")
 SCHEMA_PATH = Path(__file__).with_name("schema.sql")
-RALSD_PATH = Path(__file__).with_name("schema-ralsd.sql")
+MOMENTS_VALUE_PATH = Path(__file__).with_name("schema-moments-value.sql")
 
 UTC = timezone.utc
 
@@ -142,12 +142,16 @@ class Store:
             "SELECT 1 FROM sqlite_master WHERE type='table' AND name='arrival'"
         ).fetchone():
             self.conn.executescript(ARRIVAL_PATH.read_text(encoding="utf-8"))
-        # same idea for the spectral block: a store written before RALSD existed
-        # has to gain q_spectral, and a store that has it must not be touched.
-        if not self.conn.execute(
-            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='q_spectral'"
-        ).fetchone():
-            self.conn.executescript(RALSD_PATH.read_text(encoding="utf-8"))
+        # the moments block gained the spectral-distance column: a store
+        # written before RALSD existed lacks it. SQLite has no "add column if
+        # missing", so the guard is a column-presence check instead of the
+        # table-presence check used above.
+        cols = {
+            row[1]
+            for row in self.conn.execute("PRAGMA table_info(q_moments)").fetchall()
+        }
+        if "value" not in cols:
+            self.conn.executescript(MOMENTS_VALUE_PATH.read_text(encoding="utf-8"))
         self.conn.commit()
 
     def _refuse_an_older_layout(self) -> None:

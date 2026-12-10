@@ -9,9 +9,9 @@
 > interface contract).
 >
 > Confirmed decisions:
-> - **D1**: a new `spectral` storage family (closed list 3 → 4), **displayed in
+> - **D1**: the spectral scores fold into the `moments` key-less block (the closed list stays at 4), **displayed in
 >   the Spatial row**; the word "Spectral" never appears in the UI ✓
-> - **D2**: `q_spectral` aggregates over time with **AVG (mean)**, not SUM ✓
+> - **D2**: `q_moments (value column)` aggregates over time with **AVG (mean)**, not SUM ✓
 > - **D3**: spectrum fields come from the unified access layer (http / mock /
 >   stored); the provider is chosen at startup, never hard-coded ✓
 > - **D4**: SSIM registers in the `moments` family (reuses corr's six sums,
@@ -60,11 +60,11 @@ Storage families (closed list 3 → 4):
 
 ## 2. Storage
 
-### 2.1 Table `q_spectral` (RALSD)
+### 2.1 Table `q_moments (value column)` (RALSD)
 
 ```sql
 -- one row per (member, init, lead); aggregation = AVG (a final value, averaged)
-CREATE TABLE q_spectral (
+CREATE TABLE q_moments (value column) (
     group_id    TEXT NOT NULL,
     member      TEXT NOT NULL,
     init_time   TEXT NOT NULL,     -- ISO UTC
@@ -290,7 +290,7 @@ The one shared lead control (scores and spectrum):
 
 ```
 We define (this document):
-  · the q_spectral table · AVG aggregation semantics
+  · the q_moments (value column) table · AVG aggregation semantics
   · SSIM reusing the moments six sums + the L=70 caliber
   · derive_caliber / CALIBER_VERSION
   · the /api/spectrum contract (§5)
@@ -305,7 +305,7 @@ Upstream implements:
 ## 8. Compatibility
 
 ```
-· New family only adds: an old store without q_spectral gains it by on-demand
+· New family only adds: an old store without q_moments (value column) gains it by on-demand
   migration (same pattern as the arrival table)
 · REGISTRY gains ralsd/psd/ssim without touching existing metrics → existing
   queries and pages are unaffected

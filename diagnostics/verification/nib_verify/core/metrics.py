@@ -200,9 +200,10 @@ class MetricSpec:
 
 _CONT = FAMILY_OF["continuous"].columns
 _YES = FAMILY_OF["yes_or_no"].columns
-_MOM = FAMILY_OF["moments"].columns
+#: the six sums corr and ssim read; the moments block also carries the
+#: spectral-distance ``value`` column, which ralsd alone reads.
+_MOM = ("T", "MX", "MY", "SX", "SY", "SXY")
 _SPA = FAMILY_OF["spatial"].columns
-_SPE = FAMILY_OF["spectral"].columns
 
 
 REGISTRY: dict[str, MetricSpec] = {
@@ -223,13 +224,13 @@ REGISTRY: dict[str, MetricSpec] = {
     "fss": MetricSpec("fss", "spatial", _SPA, fss, "Fractions skill score"),
     # spectral — one score per frame, no threshold and no neighbourhood
     "ralsd": MetricSpec(
-        "ralsd", "spectral", ("value",), lambda value: value, "Spectral distance"
+        "ralsd", "moments", ("value",), lambda value: value, "Spectral distance"
     ),
     # psd — a view, not a score: it has no aggregate and is answered
     # by /api/spectrum rather than by the scores query.
     "psd": MetricSpec(
         "psd",
-        "spectral",
+        "moments",
         ("value",),
         lambda value: value,
         "Power spectral density",

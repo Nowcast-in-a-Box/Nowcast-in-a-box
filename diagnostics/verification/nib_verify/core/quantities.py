@@ -88,16 +88,18 @@ FAMILIES: tuple[Family, ...] = (
         ("level", "half_window"),
         added_by_default=True,
     ),
-    Family("moments", "Moments", ("T", "MX", "MY", "SX", "SY", "SXY"), ("T",)),
-    #: spectral — one final score per frame, aggregated by mean, not by sum
+    #: moments holds every key-less scalar block: the correlation/SSIM six
+    #: sums, plus the spectral-distance score (``value``) — the same row,
+    #: different columns, and the only one aggregated by mean, not by sum.
     Family(
-        "spectral",
-        "Spectral",
-        ("value", "n_valid"),
-        ("n_valid",),
+        "moments",
+        "Moments",
+        ("T", "MX", "MY", "SX", "SY", "SXY", "value"),
+        ("T",),
         mean_columns=("value",),
     ),
 )
+
 
 FAMILY_OF: dict[str, Family] = {f.name: f for f in FAMILIES}
 
@@ -372,11 +374,10 @@ def accumulate(
                 float(lv): categorical(truth, prediction, lv, valid) for lv in levels
             }
         elif spec.name == "moments":
-            out[family] = moments(truth, prediction, valid)
-        elif spec.name == "spectral":
+            m = moments(truth, prediction, valid)
             r = ralsd(truth, prediction, valid)
-            if r["n_valid"] > 0:
-                out[family] = r
+            m["value"] = r["value"] if r["n_valid"] > 0 else None
+            out[family] = m
         else:
             out[family] = continuous(truth, prediction, valid)
     return out

@@ -267,7 +267,6 @@ def test_the_family_words_are_sent_with_the_registry():
         "yes_or_no": "Binarization",
         "spatial": "Spatial",
         "moments": "Moments",
-        "spectral": "Spectral",
     }
     defaults = {f["family"] for f in list_families() if f["added_by_default"]}
     assert defaults == {"continuous", "yes_or_no", "spatial"}
