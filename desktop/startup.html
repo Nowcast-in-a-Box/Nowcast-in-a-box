@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Local startup | NiB Desktop</title>
+  <link rel="stylesheet" href="startup.css">
+  <script src="startup.js" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <p>NiB Desktop</p>
+      <h1>Local startup</h1>
+    </header>
+    <dl>
+      <div><dt>Handler</dt><dd id="handler">Checking…</dd></div>
+      <div><dt>Docker</dt><dd id="docker">Checking…</dd></div>
+    </dl>
+    <dl id="doctor-checks"></dl>
+    <p id="guidance" role="status" aria-atomic="true">Checking local services…</p>
+    <div class="actions">
+      <button id="check" type="button" disabled>Check again</button>
+      <button id="data-folder" type="button" disabled>Choose data folder</button>
+      <button id="demo" type="button" disabled>Create local demo</button>
+      <button id="prepare" type="button" disabled>Prepare demo resources</button>
+      <button id="open" type="button" disabled>Open workbench</button>
+    </div>
+  </main>
+</body>
+</html>

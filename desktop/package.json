@@ -1,0 +1,57 @@
+{
+  "name": "nib-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Nowcast-in-a-Box desktop workbench",
+  "author": "Nowcast-in-a-Box",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --check startup.js && node --test test/*.test.cjs",
+    "dist": "electron-builder --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.6.1",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "org.nowcastinabox.desktop",
+    "productName": "NiB Desktop",
+    "files": [
+      "**/*",
+      "!test/**"
+    ],
+    "extraResources": [
+      {
+        "from": "../bin",
+        "to": "bin",
+        "filter": [
+          "nib-handler",
+          "nib-handler.exe"
+        ]
+      },
+      {
+        "from": "../config.yaml",
+        "to": "config.yaml"
+      },
+      {
+        "from": "../docs/examples/order.example.yaml",
+        "to": "cma-local.yaml"
+      },
+      {
+        "from": "../resources",
+        "to": "resources"
+      }
+    ],
+    "mac": {
+      "target": "dmg"
+    },
+    "win": {
+      "target": "nsis"
+    },
+    "linux": {
+      "target": "AppImage",
+      "category": "Science"
+    }
+  }
+}

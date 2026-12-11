@@ -1,6 +1,5 @@
 name: release
 
-# Publish one user-facing runtime zip per OS from a tag on main.
 on:
   push:
     tags:
@@ -10,7 +9,7 @@ permissions:
   contents: write
 
 jobs:
-  release:
+  runtime:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -19,9 +18,13 @@ jobs:
           fetch-depth: 0
           submodules: recursive
 
-      - name: Require tag on main
+      - name: Require semantic tag on main
         run: |
           set -euo pipefail
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Release tag must be semantic, such as v0.2.0"
+            exit 1
+          fi
           git fetch --no-tags origin "+refs/heads/main:refs/remotes/origin/main"
           if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
             echo "::error::Tag $GITHUB_REF_NAME is not on main."
@@ -67,6 +70,7 @@ jobs:
                 open_console="Open NiB.command"
                 launcher="bin/macos/start.command"
                 uninstaller="bin/macos/uninstall.command"
+                binaries=("bin/macos/nib-handler-darwin-amd64" "bin/macos/nib-handler-darwin-arm64")
                 ;;
               linux)
                 start="Start NiB.sh"
@@ -74,6 +78,7 @@ jobs:
                 open_console="Open NiB.sh"
                 launcher="bin/linux/run.sh"
                 uninstaller="bin/linux/uninstall.sh"
+                binaries=("bin/linux/nib-handler-linux-amd64" "bin/linux/nib-handler-linux-arm64")
                 ;;
               windows)
                 start="Start NiB.cmd"
@@ -81,6 +86,7 @@ jobs:
                 open_console="Open NiB.cmd"
                 launcher="bin/windows/run.ps1"
                 uninstaller="bin/windows/uninstall.ps1"
+                binaries=("bin/windows/nib-handler-windows-amd64.exe" "bin/windows/nib-handler-windows-arm64.exe")
                 ;;
             esac
             for required in "$start" "$uninstall" "$open_console" config.yaml "$launcher" "$uninstaller" \
@@ -99,11 +105,6 @@ jobs:
             grep -Fxq 'artifacts/.gitkeep' <<< "$entries" || exit 1
             grep -Fxq 'runs/.gitkeep' <<< "$entries" || exit 1
             grep -Fxq 'orders/.gitkeep' <<< "$entries" || exit 1
-            case "$os" in
-              macos) binaries=("bin/macos/nib-handler-darwin-amd64" "bin/macos/nib-handler-darwin-arm64") ;;
-              linux) binaries=("bin/linux/nib-handler-linux-amd64" "bin/linux/nib-handler-linux-arm64") ;;
-              windows) binaries=("bin/windows/nib-handler-windows-amd64.exe" "bin/windows/nib-handler-windows-arm64.exe") ;;
-            esac
             for binary in "${binaries[@]}"; do
               grep -Fxq -- "$binary" <<< "$entries" || {
                 echo "::error::$os archive is missing $binary"
@@ -120,16 +121,63 @@ jobs:
             unzip -l "$archive"
           done
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nib-runtime-zips
+          path: dist/Nowcast-in-a-Box-${{ github.ref_name }}-*.zip
+          if-no-files-found: error
+
+  desktop:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/desktop.yml
+    with:
+      version: ${{ github.ref_name }}
+
+  publish:
+    needs: [runtime, desktop]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: nib-*
+          path: dist
+          merge-multiple: true
+
+      - name: Verify release assets
+        run: |
+          set -euo pipefail
+          for os in macos linux windows; do
+            test -f "dist/Nowcast-in-a-Box-${GITHUB_REF_NAME}-${os}.zip"
+          done
+          compgen -G "dist/*.dmg" >/dev/null
+          compgen -G "dist/*.exe" >/dev/null
+          compgen -G "dist/*.AppImage" >/dev/null
+
+      - name: Write checksums and release notes
+        run: |
+          set -euo pipefail
+          rm -f dist/SHA256SUMS
+          (cd dist && sha256sum * > SHA256SUMS)
+          cat > release-notes.md <<EOF
+          NiB ${GITHUB_REF_NAME}
+
+          Includes the cross-platform CLI runtime archives and NiB Desktop installers for macOS arm64, Windows x64, and Linux x64.
+
+          Desktop installers are unsigned test builds. macOS notarization and Windows signing are not configured.
+          EOF
+
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          assets=(dist/Nowcast-in-a-Box-${GITHUB_REF_NAME}-*.zip)
+          assets=(dist/*)
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" "${assets[@]}" --clobber
           else
             gh release create "$GITHUB_REF_NAME" "${assets[@]}" \
               --title "$GITHUB_REF_NAME" \
-              --generate-notes
+              --notes-file release-notes.md
           fi

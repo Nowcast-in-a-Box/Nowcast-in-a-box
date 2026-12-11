@@ -481,6 +481,97 @@ def test_no_metric_shows_an_empty_state_and_does_not_query(page, live_server):
     assert page.errors == []
 
 
+def test_workbench_visualization_run_to_report(browser, tmp_path):
+    from pathlib import Path
+    from urllib.parse import parse_qs, urlsplit
+
+    from fastapi.testclient import TestClient
+    from playwright.sync_api import expect
+
+    from diagnostics.diagnostics_server import build_app
+
+    workbench = (
+        Path(__file__).resolve().parents[2]
+        / "handler/internal/console/console_page.html"
+    )
+    entry = "diagnostics/report/attempt 1/index.html"
+    reference = "2026-11-23T12:00:00Z"
+    runs = [
+        {
+            "id": f"run-{i}",
+            "job": {"request": {"order_id": "radar"}},
+            "sample": {"init_time": reference},
+            "diagnostics": [],
+        }
+        for i in range(51)
+    ]
+    runs[-1]["diagnostics"] = [{"kind": "report", "status": "partial", "entry": entry}]
+    runs[-1]["sample"]["provenance"] = {"validated_spec_version": "2.1"}
+    viewer = TestClient(build_app(tmp_path))
+    tab = browser.new_page()
+
+    def serve(route):
+        url = urlsplit(route.request.url)
+        if url.path == "/workbench/":
+            route.fulfill(path=workbench, content_type="text/html")
+        elif url.path == "/v1/status":
+            route.fulfill(json={"version": "dev-test"})
+        elif url.path == "/v1/orders":
+            route.fulfill(
+                json={"orders": [{"order_id": "radar"}, {"order_id": "empty"}]}
+            )
+        elif url.path == "/v1/runs":
+            query = parse_qs(url.query)
+            items = runs if query["order_id"] == ["radar"] else []
+            start, size = int(query["offset"][0]), int(query["limit"][0])
+            route.fulfill(
+                json={"runs": items[start : start + size], "total": len(items)}
+            )
+        elif url.path.startswith("/v1/runs/run-") and "/files/" not in url.path:
+            route.fulfill(
+                json=next(run for run in runs if url.path.endswith("/" + run["id"]))
+            )
+        else:
+            response = viewer.get(url.path + ("?" + url.query if url.query else ""))
+            route.fulfill(
+                status=response.status_code,
+                headers=dict(response.headers),
+                body=response.content,
+            )
+
+    tab.route("**/*", serve)
+    tab.goto("http://localhost/workbench/#visualization")
+    pipeline, picker = tab.locator("#report-pipeline"), tab.locator("#report-run")
+    pipeline.select_option("empty")
+    expect(tab.locator("#report-selection")).to_have_text("No runs on this page.")
+    expect(picker).to_be_disabled()
+    pipeline.select_option("radar")
+    expect(picker.locator("option").nth(1)).to_have_text(reference + " · run-0")
+    expect(picker.locator("option").nth(2)).to_have_text(reference + " · run-1")
+    picker.select_option("run-1")
+    expect(tab.locator("#report-spec")).to_contain_text(
+        "Validated spec version: unavailable"
+    )
+    expect(tab.locator("#report-selection")).to_have_text(
+        "No completed report for run-1."
+    )
+    tab.locator("#report-next").click()
+    expect(tab.locator("#report-page")).to_have_text("51–51 of 51")
+    picker.select_option("run-50")
+    expect(tab.locator("#report-selection")).to_contain_text("Partial diagnostics")
+    expect(tab.locator("#report-spec")).to_contain_text("Validated spec version: 2.1")
+    tab.get_by_role("link", name="Open report for run-50").click()
+    expect(tab).to_have_url(
+        "http://localhost/v1/runs/run-50/files/diagnostics/report/attempt%201/index.html"
+    )
+    expect(
+        tab.locator('.result-tabs button[data-view="visualization"]')
+    ).to_be_visible()
+    tab.locator('.result-tabs button[data-view="metrics"]').click()
+    expect(tab.locator("#view-metrics")).to_be_visible()
+    tab.close()
+
+
 def test_visualization_stays_default_until_metrics_is_opened(page, live_server):
     seed_run(live_server)
 

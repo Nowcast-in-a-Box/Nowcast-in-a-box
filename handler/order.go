@@ -1,6 +1,10 @@
 package handler
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
 	"github.com/Nowcast-in-a-Box/Nowcast-in-a-box/handler/internal/orders"
 	"net/http"
 	"sort"
@@ -18,6 +22,34 @@ var MetricFamilies = orders.MetricFamilies
 
 func ParseOrder(raw []byte, resources *Resources, maxSamples int) (Order, RuntimeRequest, error) {
 	return orders.ParseOrder(raw, resources, maxSamples)
+}
+
+const pipelineSchema = "nib.pipeline.v1"
+
+func (s *Server) normalizeDefinition(order Order, allowPipeline bool) (Order, RuntimeRequest, error) {
+	if !allowPipeline || order.SchemaVersion != pipelineSchema {
+		return orders.Normalize(order, s.Resources, s.Config.Runtime.MaxBatchSamples)
+	}
+	if order.EventID != "" || len(order.SampleStarts) != 0 {
+		return Order{}, RuntimeRequest{}, fmt.Errorf("pipeline defaults require empty event_id and sample_starts")
+	}
+	// Supply a matching date and event only while checking the shared order fields.
+	order.SchemaVersion, order.EventID = orders.Schema, "20000101"
+	order.SampleStarts = []string{"2000-01-01T00:00:00Z"}
+	order, request, err := orders.Normalize(order, s.Resources, s.Config.Runtime.MaxBatchSamples)
+	if err != nil {
+		return Order{}, RuntimeRequest{}, err
+	}
+	order.SchemaVersion, order.EventID, order.SampleStarts = pipelineSchema, "", []string{}
+	request.EventID, request.StartTime, request.SampleStarts = "", "", nil
+	raw, err := json.Marshal(order)
+	if err != nil {
+		return Order{}, RuntimeRequest{}, err
+	}
+	sum := sha256.Sum256(raw)
+	request.OrderRevision = hex.EncodeToString(sum[:])
+	request.PackageSHA256 = request.OrderRevision
+	return order, request, nil
 }
 
 func ParseRuntimePackage(raw []byte, expected string, resources *Resources) (RuntimeRequest, error) {
