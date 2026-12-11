@@ -95,7 +95,7 @@ jobs:
             node desktop/test/smoke.cjs
           fi
       - name: Build local forecast images
-        if: inputs.real_forecast
+        if: inputs.real_forecast && runner.os != 'macOS'
         shell: bash
         run: |
           set -euo pipefail
