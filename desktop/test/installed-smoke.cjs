@@ -134,14 +134,15 @@ async function main() {
     visualization: { models: ['pysteps_lk'] },
   }));
 
+  const useHostDocker = Boolean(process.env.NIB_TEST_SYNTHETIC_DEMO || process.env.NIB_TEST_DATA_ROOT);
   const env = { ...process.env };
   for (const key of Object.keys(env)) {
     if (/^(NIB_|ELECTRON_RUN_AS_NODE|NODE_OPTIONS$)/i.test(key)) delete env[key];
-    if (!process.env.NIB_TEST_DATA_ROOT && /^DOCKER_/i.test(key)) delete env[key];
+    if (!useHostDocker && /^DOCKER_/i.test(key)) delete env[key];
   }
   Object.assign(env, {
     NIB_CONFIG: configPath,
-    ...(process.env.NIB_TEST_DATA_ROOT ? {} : {
+    ...(useHostDocker ? {} : {
       DOCKER_CONFIG: path.join(root, 'docker'),
       DOCKER_CONTEXT: 'nib-installed-smoke-offline',
     }),
