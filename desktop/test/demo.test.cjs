@@ -18,9 +18,9 @@ test('synthetic demo is a complete 26-frame CREF window', t => {
   assert.match(files[0], /_20260730_212400\.bin$/);
   assert.ok(files.some(file => /_20260730_235400\.bin$/.test(file)));
   const frame = fs.readFileSync(path.join(dataRoot, '20260730', 'CREF', files[0]));
-  assert.equal(frame.length, 256 + 128 * 128 * 2);
-  assert.equal(frame.readInt32LE(148), 128);
-  assert.equal(frame.readInt32LE(152), 128);
+  assert.equal(frame.length, 256 + 512 * 512 * 2);
+  assert.equal(frame.readInt32LE(148), 512);
+  assert.equal(frame.readInt32LE(152), 512);
   assert.equal(frame.readInt16LE(166), 0);
   assert.equal(demoOrder().models[0], 'pysteps_lk');
 });

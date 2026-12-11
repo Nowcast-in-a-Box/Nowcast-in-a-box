@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const START = Date.UTC(2026, 6, 30, 21, 24);
-const SIZE = 128;
+const SIZE = 512;
 
 function stamp(date) {
   return date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, '').replace('T', '');
@@ -14,16 +14,16 @@ function syntheticFrame(index) {
   const header = Buffer.alloc(256);
   header.writeInt32LE(SIZE, 148);
   header.writeInt32LE(SIZE, 152);
-  for (const [offset, value] of [[124, 32.64], [128, 117.36], [132, 31.36], [136, 118.64]]) {
+  for (const [offset, value] of [[124, 29.44], [128, 115.44], [132, 34.56], [136, 120.56]]) {
     header.writeInt32LE(Math.round(value * 1000), offset);
   }
   header.writeInt16LE(0, 166);
   const payload = Buffer.alloc(SIZE * SIZE * 2);
-  const cx = 38 + index * 1.7;
-  const cy = 44 + Math.sin(index / 4) * 8;
+  const cx = 180 + index * 3.6;
+  const cy = 256 + Math.sin(index / 4) * 8;
   for (let y = 0; y < SIZE; y++) {
     for (let x = 0; x < SIZE; x++) {
-      const distance = ((x - cx) ** 2 + (y - cy) ** 2) / (2 * 11 ** 2);
+      const distance = ((x - cx) ** 2 + (y - cy) ** 2) / (2 * 35 ** 2);
       const echo = Math.round((5 + 43 * Math.exp(-distance)) * 10);
       payload.writeInt16LE(echo > 80 ? echo : -1280, (y * SIZE + x) * 2);
     }

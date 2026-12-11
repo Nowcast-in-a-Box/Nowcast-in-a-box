@@ -39,6 +39,7 @@ jobs:
           - os: ubuntu-latest
             extension: AppImage
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     env:
       CGO_ENABLED: "0"
       NIB_RELEASE_VERSION: ${{ inputs.version }}
