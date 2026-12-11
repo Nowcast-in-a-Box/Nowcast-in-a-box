@@ -35,6 +35,9 @@ func (s *Server) handlePreflight(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var region *OrderRegion
+	// Legacy selections have no diagnostic fields and historically check the
+	// shared viewer. Once a full order is provided, respect its actual options.
+	includeDiagnostics := true
 	if request.Order != nil || request.YAML != nil {
 		if request.Order != nil && request.YAML != nil || request.DataID != "" || request.ProductID != "" || request.EventID != "" || request.StartTime != "" || len(request.Models) != 0 || len(request.SampleStarts) != 0 {
 			runtimeError(w, 422, fmt.Errorf("provide one order or YAML without legacy selection fields"))
@@ -54,6 +57,7 @@ func (s *Server) handlePreflight(w http.ResponseWriter, r *http.Request) {
 		}
 		request.DataID, request.EventID, request.StartTime = normalized.DataID, normalized.EventID, normalized.StartTime
 		request.Models, request.SampleStarts, region = normalized.Models, normalized.SampleStarts, order.Region
+		includeDiagnostics = normalized.Visualization || len(normalized.Metrics) > 0
 	}
 	dataID := request.DataID
 	if dataID == "" && request.ProductID != "" {
@@ -87,7 +91,7 @@ func (s *Server) handlePreflight(w http.ResponseWriter, r *http.Request) {
 		runtimeError(w, 409, fmt.Errorf("Handler is stopping"))
 		return
 	}
-	selection := RuntimeRequest{DataID: dataID, EventID: request.EventID, StartTime: request.StartTime, SampleStarts: request.SampleStarts, Models: request.Models}
+	selection := RuntimeRequest{DataID: dataID, EventID: request.EventID, StartTime: request.StartTime, SampleStarts: request.SampleStarts, Models: request.Models, Visualization: includeDiagnostics}
 	if region != nil {
 		selection.CenterLon, selection.CenterLat = *region.CenterLon, *region.CenterLat
 	}

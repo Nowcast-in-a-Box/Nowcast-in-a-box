@@ -17,6 +17,9 @@ import (
 //go:embed console_page.html
 var consolePage string
 
+//go:embed desktop.js
+var desktopScript string
+
 //go:embed console_assets/fonts
 var consoleFonts embed.FS
 
@@ -29,7 +32,14 @@ func ServePage(w http.ResponseWriter, token string) {
 	page := strings.Replace(consolePage, `"__NIB_TOKEN__"`, strconv.Quote(token), 1)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Security-Policy", "frame-src 'self'; frame-ancestors 'none'")
 	_, _ = io.WriteString(w, page)
+}
+
+func ServeDesktopScript(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-cache")
+	_, _ = io.WriteString(w, desktopScript)
 }
 
 // consoleFontNames are the embedded Source Sans 3 glyphs (SIL OFL 1.1) the

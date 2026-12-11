@@ -22,29 +22,60 @@ function bundledPath(...parts) {
   return path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, '..'), ...(app.isPackaged ? ['nib'] : ['build']), ...parts);
 }
 
-function secureWindow({ preload = false } = {}) {
+function secureWindow({ preload = false, parent } = {}) {
   const win = new BrowserWindow({
     width: 1280, height: 850, minWidth: 900, minHeight: 640,
-    show: false,
+    show: false, parent,
     webPreferences: {
       preload: preload ? path.join(__dirname, 'preload.cjs') : undefined,
       contextIsolation: true, nodeIntegration: false, sandbox: true,
       webSecurity: true, webviewTag: false
     }
   });
-  const blockExternalNavigation = (event, url) => {
-    if (!isAllowedAppURL(url, appPorts)) event.preventDefault();
+  const blockExternalNavigation = (event, legacyURL) => {
+    if (!isAllowedAppURL(event.url ?? legacyURL, appPorts)) event.preventDefault();
   };
   win.webContents.on('will-navigate', blockExternalNavigation);
   win.webContents.on('will-redirect', blockExternalNavigation);
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (isAllowedAppURL(url, appPorts)) {
-      const viewer = secureWindow();
-      viewer.loadURL(url).then(() => viewer.show()).catch(() => viewer.destroy());
-    }
+    if (isAllowedAppURL(url, appPorts)) setImmediate(() => {
+      if (!win.isDestroyed()) void openResultWindow(win, url);
+    });
     return { action: 'deny' };
   });
   return win;
+}
+
+async function openResultWindow(parent, url) {
+  const viewer = secureWindow({ parent });
+  viewer.setTitle('Forecast results | NiB Desktop');
+  viewer.show();
+  try {
+    await viewer.loadFile(path.join(__dirname, 'loading.html'), { hash: 'results' });
+  } catch {
+    // The result can still load if the local loading screen fails.
+  }
+  while (!viewer.isDestroyed()) {
+    try {
+      await viewer.loadURL(url);
+      return;
+    } catch (error) {
+      if (viewer.isDestroyed()) return;
+      const { response } = await dialog.showMessageBox(viewer, {
+        type: 'error',
+        title: 'NiB Desktop',
+        message: 'Could not open forecast results.',
+        detail: error.message,
+        buttons: ['Retry', 'Close'],
+        defaultId: 0,
+        cancelId: 1
+      });
+      if (response !== 0) {
+        if (!viewer.isDestroyed()) viewer.close();
+        return;
+      }
+    }
+  }
 }
 
 function setStartup(message) {

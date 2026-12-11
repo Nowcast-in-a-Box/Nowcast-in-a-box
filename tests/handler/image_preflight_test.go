@@ -57,3 +57,33 @@ func TestSelectionPreflightPullsEverySelectedImage(t *testing.T) {
 		}
 	}
 }
+
+func TestOrderPreflightOnlyPreparesDiagnosticsWhenRequested(t *testing.T) {
+	for _, test := range []struct {
+		name    string
+		options string
+		want    bool
+	}{
+		{name: "inference only"},
+		{name: "visualization", options: `,"visualization":{}`, want: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			cfg := testConfig(t)
+			writeCmaData(t, &cfg)
+			cfg.Runtime.ImageRegistry = "ghcr.io/example"
+			cfg.Runtime.Token = "token"
+			server := handler.NewServer(cfg)
+			runner := &pullPreflightRunner{present: map[string]bool{}}
+			server.Runner = runner
+			body := `{"order":{"schema_version":"nib.order.v1","order_id":"demo","data_id":"cma_radar","event_id":"20260701","sample_starts":["2026-07-01T00:00:00Z"],"models":["nowcastnet"],"region":{"center_lon":118,"center_lat":32}` + test.options + `}}`
+			result := postPreflight(t, server, body)
+			if result["ok"] != true {
+				t.Fatalf("Validate failed: %s", mustJSON(t, result))
+			}
+			pull := "pull ghcr.io/example/" + server.Resources.Diagnostics.Container.Image
+			if strings.Contains(strings.Join(runner.calls, "\n"), pull) != test.want {
+				t.Fatalf("unexpected diagnostics image preparation: %v", runner.calls)
+			}
+		})
+	}
+}

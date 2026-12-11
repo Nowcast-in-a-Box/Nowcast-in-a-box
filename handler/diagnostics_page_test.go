@@ -97,3 +97,31 @@ func TestDiagnosticsViewerStartsOnceFromTheConfiguredPort(t *testing.T) {
 		t.Fatalf("stop calls=%v", runner.calls)
 	}
 }
+
+func TestDesktopReportFrameOnlyPermitsSameOriginForEmbeddedReport(t *testing.T) {
+	policy := "script-src 'self'; frame-ancestors 'none'"
+	for _, tc := range []struct {
+		path           string
+		wantSameOrigin bool
+	}{
+		{"/v1/runs/run-one/files/diagnostics/report/report-one/index.html?embed=desktop", true},
+		{"/v1/runs/run-one/files/diagnostics/report/report-one/index.html", false},
+		{"/visualization?embed=desktop", false},
+		{"/v1/runs/run-one/files/diagnostics/report/report-one/other.html?embed=desktop", false},
+	} {
+		response := &http.Response{
+			StatusCode: http.StatusOK,
+			Request:    httptest.NewRequest(http.MethodGet, tc.path, nil),
+			Header:     http.Header{},
+		}
+		response.Header.Set("Content-Type", "text/html; charset=utf-8")
+		response.Header.Set("Content-Security-Policy", policy)
+		if err := allowDesktopReportFrame(response); err != nil {
+			t.Fatal(err)
+		}
+		got := response.Header.Get("Content-Security-Policy")
+		if !strings.Contains(got, "script-src 'self'") || strings.Contains(got, "frame-ancestors 'self'") != tc.wantSameOrigin {
+			t.Fatalf("%s produced %q", tc.path, got)
+		}
+	}
+}

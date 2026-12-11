@@ -15,7 +15,15 @@ npm run dev
 
 The desktop preparation step builds the Go Handler for the current computer and copies the existing runtime resources into `desktop/build/`. Opening the app starts the Handler when needed and loads its local Console. Docker is only needed for reader inspection, inference, and diagnostics; the Console remains usable for editing and history when Docker is unavailable.
 
-In **Settings → Dataset folders**, use **Choose folder…** and then **Save folder**. The native dialog appears only inside NiB Desktop. The browser Console still accepts a path directly.
+## Forecast workflow
+
+1. On **Home**, select **New forecast**. Choose the data source and observation folder in the form. Select an available UTC date and window, choose a compatible model and confirm the region where applicable. The dataset folder is remembered for future forecasts.
+2. Model status appears beside each model and in **Model Hub**. Use **Prepare model** to fetch the configured image and prepare its resources. Use **Import weight** for an external weight if required. The Handler checks the pinned SHA-256 before replacing a cached weight. Docker must be running to prepare or execute a model.
+3. Select **Run forecast**. The Handler validates the selection, freezes the configuration with the run and performs readiness checks. Use **Save as template** to reuse the configuration. **More forecast settings** includes diagnostics, validation and YAML export. Enable comparison to select multiple models for the same input windows.
+4. Open a run under **Forecast Results** and switch between **Map**, **Verification** and **Logs**. If a diagnostic output is missing and saved forecasts exist, use **Configure diagnostics** without rerunning inference.
+5. Use **Settings** to manage dataset folders. **System and troubleshooting** contains image registry options, runtime paths, Handler controls and a link to scheduled forecasts.
+
+The browser Console retains its existing navigation and path entry.
 
 ## Package locally
 

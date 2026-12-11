@@ -49,11 +49,43 @@ func (s *Server) diagnosticsProxy() *httputil.ReverseProxy {
 		Host:   net.JoinHostPort(s.currentConfig().Diagnostics.Host, strconv.Itoa(s.currentConfig().Diagnostics.Port)),
 	}
 	proxy := httputil.NewSingleHostReverseProxy(target)
+	proxy.ModifyResponse = allowDesktopReportFrame
 	proxy.ErrorHandler = func(w http.ResponseWriter, _ *http.Request, err error) {
 		http.Error(w, "diagnostics result viewer is unavailable: "+err.Error(), http.StatusBadGateway)
 	}
 	return proxy
 }
+
+// Desktop embeds only the diagnostics shell, and only from the Handler's own
+// origin. Ordinary report links and every other diagnostics asset keep their policy.
+func allowDesktopReportFrame(response *http.Response) error {
+	if response.Request == nil {
+		return nil
+	}
+	path := strings.Split(strings.TrimPrefix(response.Request.URL.Path, "/"), "/")
+	if response.StatusCode != http.StatusOK || response.Request.URL.Query().Get("embed") != "desktop" ||
+		len(path) != 8 || path[0] != "v1" || path[1] != "runs" || !idPattern.MatchString(path[2]) ||
+		path[3] != "files" || path[4] != "diagnostics" || path[5] != "report" ||
+		!idPattern.MatchString(path[6]) || path[7] != "index.html" ||
+		!strings.HasPrefix(response.Header.Get("Content-Type"), "text/html") {
+		return nil
+	}
+	policies := response.Header.Values("Content-Security-Policy")
+	response.Header.Del("Content-Security-Policy")
+	for _, policy := range policies {
+		directives := strings.Split(policy, ";")
+		for i, directive := range directives {
+			if strings.TrimSpace(directive) == "frame-ancestors 'none'" {
+				directives[i] = " frame-ancestors 'self'"
+			}
+		}
+		response.Header.Add("Content-Security-Policy", strings.Join(directives, ";"))
+	}
+	// An additional policy limits parent origins even if an older viewer omits a CSP.
+	response.Header.Add("Content-Security-Policy", "frame-ancestors 'self'")
+	return nil
+}
+
 func (s *Server) diagnosticsViewerAlive() bool {
 	ctx, cancel := context.WithTimeout(s.serviceContext(), 5*time.Second)
 	defer cancel()

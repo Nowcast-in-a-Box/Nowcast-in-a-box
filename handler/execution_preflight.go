@@ -60,7 +60,7 @@ func (s *Server) executionPreflight(ctx context.Context, request RuntimeRequest,
 		return fail("weights", fmt.Errorf("select a model before checking weights"))
 	}
 	images := []struct{ id, image string }{{"image:data", dataResource.Container.Image}}
-	if s.Resources.Diagnostics != nil {
+	if s.Resources.Diagnostics != nil && (request.Visualization || len(request.Metrics) > 0) {
 		images = append(images, struct{ id, image string }{"image:diagnostics", s.Resources.Diagnostics.Container.Image})
 	}
 	for _, modelID := range request.Models {

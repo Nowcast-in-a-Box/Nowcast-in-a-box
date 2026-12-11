@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 )
@@ -54,8 +55,9 @@ func cloneResources(snapshot resourceSnapshot) resourceSnapshot {
 
 func (s *Server) handlePrepareResources(w http.ResponseWriter, r *http.Request) {
 	var request struct {
-		DataID string   `json:"data_id"`
-		Models []string `json:"models"`
+		DataID          string   `json:"data_id"`
+		Models          []string `json:"models"`
+		SkipDiagnostics bool     `json:"skip_diagnostics"`
 	}
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
 	decoder.DisallowUnknownFields()
@@ -103,6 +105,11 @@ func (s *Server) handlePrepareResources(w http.ResponseWriter, r *http.Request) 
 	}
 	s.resourcesMu.Lock()
 	if s.preparingResources {
+		if request.SkipDiagnostics && (s.executionDataID != request.DataID || !slices.Equal(s.executionModels, request.Models)) {
+			s.resourcesMu.Unlock()
+			runtimeError(w, 409, fmt.Errorf("another model is being prepared; try again when it finishes"))
+			return
+		}
 		snapshot := cloneResources(s.currentResources)
 		s.resourcesMu.Unlock()
 		writeJSON(w, http.StatusOK, snapshot)
@@ -111,6 +118,9 @@ func (s *Server) handlePrepareResources(w http.ResponseWriter, r *http.Request) 
 	s.executionDataID = request.DataID
 	s.executionModels = append([]string(nil), request.Models...)
 	s.currentResources = s.pendingResources(request.DataID, request.Models)
+	if request.SkipDiagnostics {
+		s.currentResources.Diagnostics = resourceGroup{Status: "not_requested"}
+	}
 	s.preparingResources = true
 	s.resourcesLoaded = true
 	snapshot := cloneResources(s.currentResources)
@@ -406,14 +416,20 @@ func (s *Server) copyWeight(ctx context.Context, dataID, modelID string, resourc
 	if err != nil || !info.Mode().IsRegular() {
 		return fmt.Errorf("weight %s is missing; place it at %s or configure paths.weight_source", modelID, target)
 	}
-	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-		return err
-	}
 	file, err := os.Open(source)
 	if err != nil {
 		return err
 	}
 	defer file.Close()
+	return writeModelWeight(ctx, target, resource.Weights.SHA256, file, func(done int64) {
+		s.updateResourceItem(resourceItem{Kind: "weight", ID: modelID, Status: "preparing", Message: "copying weight from paths.weight_source", DownloadedBytes: done, TotalBytes: info.Size()})
+	})
+}
+
+func writeModelWeight(ctx context.Context, target, checksum string, input io.Reader, progress func(int64)) error {
+	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+		return err
+	}
 	output, err := os.CreateTemp(filepath.Dir(target), ".weight-*.partial")
 	if err != nil {
 		return err
@@ -426,7 +442,6 @@ func (s *Server) copyWeight(ctx context.Context, dataID, modelID string, resourc
 			_ = os.Remove(partial)
 		}
 	}()
-	total := info.Size()
 	hash := sha256.New()
 	buffer := make([]byte, 1<<20)
 	var done int64
@@ -435,16 +450,16 @@ func (s *Server) copyWeight(ctx context.Context, dataID, modelID string, resourc
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		n, readErr := file.Read(buffer)
+		n, readErr := input.Read(buffer)
 		if n > 0 {
 			if _, err := output.Write(buffer[:n]); err != nil {
 				return err
 			}
 			_, _ = hash.Write(buffer[:n])
 			done += int64(n)
-			if time.Since(last) > 100*time.Millisecond || done == total {
+			if progress != nil && time.Since(last) > 100*time.Millisecond {
 				last = time.Now()
-				s.updateResourceItem(resourceItem{Kind: "weight", ID: modelID, Status: "preparing", Message: "copying weight from paths.weight_source", DownloadedBytes: done, TotalBytes: total})
+				progress(done)
 			}
 		}
 		if readErr == io.EOF {
@@ -457,8 +472,11 @@ func (s *Server) copyWeight(ctx context.Context, dataID, modelID string, resourc
 	if err := output.Close(); err != nil {
 		return err
 	}
-	if hex.EncodeToString(hash.Sum(nil)) != resource.Weights.SHA256 {
-		return fmt.Errorf("weight %s in paths.weight_source does not match the pinned SHA-256; the local file was not replaced", modelID)
+	if hex.EncodeToString(hash.Sum(nil)) != checksum {
+		return fmt.Errorf("weight does not match the pinned SHA-256; the local file was not replaced")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 	if err := os.Rename(partial, target); err != nil {
 		return err

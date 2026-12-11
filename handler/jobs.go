@@ -48,6 +48,8 @@ func (s *Server) runtimeRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /v1/preflight", s.authorize(s.handlePreflight))
 	mux.HandleFunc("GET /v1/resources", s.authorize(s.handleResources))
 	mux.HandleFunc("POST /v1/resources/prepare", s.authorize(s.handlePrepareResources))
+	mux.HandleFunc("GET /v1/models/status", s.authorize(s.handleModelStatus))
+	mux.HandleFunc("POST /v1/models/{dataset}/{model}/weights", s.authorize(s.handleImportModelWeight))
 	mux.HandleFunc("GET /v1/datasets/{dataset}/samples", s.authorize(s.handleSamples))
 	s.triggerRoutes(mux)
 	mux.HandleFunc("GET /v1/orders", s.authorize(s.handleOrdersList))
@@ -192,6 +194,16 @@ func (s *Server) listSamples(ctx context.Context, dataID string, offset, limit i
 	if err != nil {
 		return nil, err
 	}
+	resource, err := s.dataResource(dataID)
+	if err != nil {
+		return nil, err
+	}
+	pullCtx, cancelPull := context.WithTimeout(ctx, imagePullTimeout)
+	_, err = s.ensureImage(pullCtx, resource.Container.Image)
+	cancelPull()
+	if err != nil {
+		return nil, fmt.Errorf("cannot prepare the dataset reader image: %w", err)
+	}
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
 	extra := []string{"--list-samples", "--offset", strconv.Itoa(offset), "--limit", strconv.Itoa(limit)}
@@ -202,10 +214,13 @@ func (s *Server) listSamples(ctx context.Context, dataID string, offset, limit i
 	if err != nil {
 		return nil, err
 	}
-	args = append([]string{"run", "--rm", "--network", "none", "--read-only", "--tmpfs", "/tmp"}, args...)
+	args = append([]string{"run", "--rm", "--pull", "never", "--network", "none", "--read-only", "--tmpfs", "/tmp"}, args...)
 	code, out, err := s.docker(ctx, args...)
-	if err != nil || code != 0 {
-		return nil, fmt.Errorf("sample reader failed: %v %s", err, out)
+	if err != nil {
+		return nil, fmt.Errorf("sample reader failed: %w", err)
+	}
+	if code != 0 {
+		return nil, fmt.Errorf("sample reader exited with code %d: %s", code, strings.TrimSpace(string(out)))
 	}
 	var value map[string]any
 	if json.Unmarshal(containerJSON(out), &value) != nil {
