@@ -86,6 +86,8 @@ jobs:
           fi
           bash scripts/package-resources.sh
       - name: Smoke test native desktop window
+        shell: bash
+        run: |
           if [[ "$RUNNER_OS" == "Linux" ]]; then
             xvfb-run -a node desktop/test/smoke.cjs
           else
