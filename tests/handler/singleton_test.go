@@ -75,6 +75,8 @@ func TestSingletonMigratesLegacyRecordAndPreservesData(t *testing.T) {
 	if err := os.WriteFile(legacy, raw, 0600); err != nil {
 		t.Fatal(err)
 	}
+	// Reap the test child while stop waits; an unreaped Unix child remains a zombie.
+	go process.reap()
 	if err := os.Remove(path); err != nil {
 		t.Fatal(err)
 	}

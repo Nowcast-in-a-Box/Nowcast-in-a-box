@@ -36,3 +36,16 @@ test('a packaged first launch seeds a writable config and preserves edited pipel
   }
   delete process.resourcesPath;
 });
+
+test('an explicit packaged config still has a writable demo path', t => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'NiB desktop config '));
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  process.resourcesPath = tmp;
+  t.after(() => { delete process.resourcesPath; });
+  const previousConfig = process.env.NIB_CONFIG;
+  process.env.NIB_CONFIG = path.join(tmp, 'config.yaml');
+  t.after(() => { if (previousConfig !== undefined) process.env.NIB_CONFIG = previousConfig; });
+  const user = path.join(tmp, 'user data');
+  const result = runtimePaths({ isPackaged: true, getPath: () => user });
+  assert.equal(result.demoRoot, path.join(user, 'demo-data'));
+});

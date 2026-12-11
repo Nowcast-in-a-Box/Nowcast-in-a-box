@@ -48,6 +48,9 @@ func desktopOwner(t *testing.T, cfg handler.Config) (*exec.Cmd, io.WriteCloser, 
 		}
 	})
 	lines := bufio.NewReader(output)
+	if line, err := lines.ReadString('\n'); err != nil || !strings.HasPrefix(line, "token ") || strings.TrimSpace(strings.TrimPrefix(line, "token ")) == "" {
+		t.Fatalf("desktop control token %q: %v", line, err)
+	}
 	if line, err := lines.ReadString('\n'); err != nil || line != fmt.Sprintf("console http://127.0.0.1:%d/\n", cfg.Handler.Port) {
 		t.Fatalf("desktop readiness %q: %v", line, err)
 	}
@@ -75,7 +78,8 @@ func TestDesktopAttachAndOwnerEOF(t *testing.T) {
 	attach := desktopCommand(t, writeInstallConfig(t))
 	attach.Stdin = strings.NewReader("close\n")
 	output, err := attach.Output()
-	if err != nil || string(output) != "console "+record["url"].(string)+"/\n" {
+	expected := fmt.Sprintf("token %s\nconsole %s/\n", record["token"], record["url"])
+	if err != nil || string(output) != expected {
 		t.Fatalf("attach output %q: %v", output, err)
 	}
 	_, after := singletonRecord(t)

@@ -23,6 +23,7 @@ func desktop(cfg Config, release func()) int {
 			fmt.Fprintln(os.Stderr, err)
 			return 1
 		}
+		fmt.Fprintf(os.Stdout, "token %s\n", session.Token)
 		fmt.Fprintf(os.Stdout, "console %s/\n", session.URL)
 		return 0
 	}

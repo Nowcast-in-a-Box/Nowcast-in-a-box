@@ -1,11 +1,12 @@
 const fs = require('node:fs');
 const path = require('node:path');
+const os = require('node:os');
 
 function runtimePaths(app) {
   const root = app.isPackaged ? process.resourcesPath : path.resolve(__dirname, '..');
   const binary = path.join(root, 'bin', process.platform === 'win32' ? 'nib-handler.exe' : 'nib-handler');
-  if (process.env.NIB_CONFIG) return { binary, config: path.resolve(process.env.NIB_CONFIG) };
-
+  const demoRoot = app.isPackaged ? path.join(app.getPath('userData'), 'demo-data') : path.join(os.tmpdir(), 'nib-desktop-demo-data');
+  if (process.env.NIB_CONFIG) return { binary, config: path.resolve(process.env.NIB_CONFIG), demoRoot };
   const template = path.join(root, 'config.yaml');
   if (!app.isPackaged) return { binary, config: template };
 
@@ -32,7 +33,7 @@ function runtimePaths(app) {
     if (!fs.existsSync(example)) fs.copyFileSync(path.join(root, 'cma-local.yaml'), example, fs.constants.COPYFILE_EXCL);
     fs.writeFileSync(config, defaults.replace(resourceLine, '  resources: bundled-resources'), { flag: 'wx', mode: 0o600 });
   }
-  return { binary, config };
+  return { binary, config, demoRoot };
 }
 
 module.exports = { runtimePaths };

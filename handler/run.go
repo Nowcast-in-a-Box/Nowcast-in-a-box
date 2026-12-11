@@ -251,6 +251,9 @@ func serveOwned(cfg Config, release func(), desktop bool) int {
 		ready := func() {
 			release()
 			if announce {
+				if desktop {
+					fmt.Fprintf(os.Stdout, "token %s\n", srv.Token)
+				}
 				fmt.Fprintf(os.Stdout, "console %s/\n", addressURL(cfg.Handler))
 			}
 		}

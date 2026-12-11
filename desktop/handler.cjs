@@ -14,8 +14,9 @@ function localOrigin(value) {
   return url.origin;
 }
 
-async function getJSON(origin, path, timeout) {
-  const response = await fetch(origin + path, { redirect: 'error', signal: AbortSignal.timeout(timeout) });
+async function getJSON(origin, path, timeout, token) {
+  const response = await fetch(origin + path, { redirect: 'error', signal: AbortSignal.timeout(timeout),
+    headers: token ? { Authorization: 'Bearer ' + token } : {} });
   if (!response.ok) throw new Error(`Handler returned HTTP ${response.status}.`);
   return response.json();
 }
@@ -61,12 +62,22 @@ class HandlerConnection {
     let diagnostic = '';
     child.stderr.on('data', chunk => { diagnostic = (diagnostic + chunk).slice(-1500); });
     let announced = false;
+    let token = '';
     this.ready = new Promise((resolve, reject) => {
       const lines = createInterface({ input: child.stdout });
       lines.on('line', line => {
-        if (line.startsWith('console ')) {
-          try { const origin = localOrigin(line.slice(8)); announced = true; resolve(origin); }
-          catch (err) { reject(err); }
+        if (line.startsWith('token ')) {
+          token = line.slice(6).trim();
+          if (!token || /\s/.test(token)) reject(new Error('The Handler returned an invalid control token.'));
+        } else if (line.startsWith('console ')) {
+          try {
+            const origin = localOrigin(line.slice(8));
+            if (!token) throw new Error('The Handler did not provide its private control session.');
+            this.identity = { origin };
+            this.token = token;
+            announced = true;
+            resolve(origin);
+          } catch (err) { reject(err); }
         } else if (line.startsWith('busy ')) {
           this.finishClose?.(new Error(line.slice(5)));
         }
@@ -91,10 +102,65 @@ class HandlerConnection {
       return await checkDocker(this.identity);
     } catch (err) {
       this.identity = null;
+      this.token = '';
       if (!this.child) this.ready = null;
       return { handler: 'Disconnected', docker: 'Unknown', connected: false,
         guidance: `Check the Handler binary, local address and startup configuration, then choose Check again. ${err.message}` };
     }
+  }
+  async api(path, options = {}, timeout = 30000) {
+    if (!this.identity || !this.token) throw new Error('Check the Handler connection first.');
+    const response = await fetch(this.identity.origin + path, {
+      method: options.method || 'GET', redirect: 'error', signal: AbortSignal.timeout(timeout),
+      headers: { Authorization: 'Bearer ' + this.token, ...(options.body ? { 'Content-Type': 'application/json' } : {}) },
+      body: options.body ? JSON.stringify(options.body) : undefined,
+    });
+    if (!response.ok) throw new Error(`Handler returned HTTP ${response.status}.`);
+    return response.status === 204 ? null : response.json();
+  }
+
+  async doctor() {
+    const status = await this.check();
+    if (!status.connected) return { ...status, checks: [], resources: null };
+    const [settings, resources] = await Promise.all([
+      this.api('/v1/settings'),
+      this.api('/v1/resources?data_id=cma_radar&refresh=true', {}, 20000),
+    ]);
+    const root = settings.data_roots?.cma_radar || '';
+    let data = { status: root ? 'Unknown' : 'Missing', message: root ? 'Sample discovery requires the CMA reader image.' : 'Choose a CMA radar folder or create the local synthetic demo.' };
+    if (root) {
+      try {
+        const samples = await this.api('/v1/datasets/cma_radar/samples?limit=1', {}, 20000);
+        const count = samples.total ?? samples.samples?.length;
+        data = { status: count ? 'Ready' : 'Missing', message: count ? `${count} sample window(s) available.` : 'No complete 26-frame sample windows found.' };
+      } catch (err) { data.message = err.message; }
+    }
+    return { ...status, data: { root, ...data }, settings, resources,
+      checks: [
+        { name: 'CMA data', status: data.status, message: `${root || 'No folder selected'}${data.message ? '. ' + data.message : ''}` },
+      ] };
+  }
+
+  async prepareResources() {
+    return this.api('/v1/resources/prepare', { method: 'POST', body: { data_id: 'cma_radar', models: ['pysteps_lk'] } });
+  }
+
+  async setupDemo(root) {
+    const { createSyntheticDemo, demoOrder } = require('./demo.cjs');
+    const dataRoot = createSyntheticDemo(root);
+    await this.api('/v1/settings', { method: 'PATCH', body: { data_id: 'cma_radar', data_root: dataRoot } });
+    const order = demoOrder();
+    let path = '/v1/orders', method = 'POST';
+    try {
+      const existing = await this.api('/v1/orders/' + order.order_id);
+      path += '/' + order.order_id;
+      method = 'PATCH';
+      order.revision = existing.revision;
+    } catch (err) {
+      if (!err.message.includes('HTTP 404')) throw err;
+    }
+    await this.api(path, { method, body: { order } });
+    return { dataRoot, orderId: order.order_id };
   }
 
   async close() {

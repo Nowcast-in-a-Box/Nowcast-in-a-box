@@ -1,12 +1,28 @@
 name: Desktop installers
 
 on:
+  workflow_call:
+    inputs:
+      version:
+        description: Release tag used for the app and bundled Handler version
+        required: false
+        type: string
+        default: ""
   pull_request:
   push:
     branches: [main]
-    tags: ['v*']
   workflow_dispatch:
-
+    inputs:
+      version:
+        description: Optional release tag
+        required: false
+        type: string
+        default: ""
+      real_forecast:
+        description: Prepare resources and run a synthetic Docker forecast on Windows and Linux
+        required: false
+        type: boolean
+        default: false
 permissions:
   contents: read
 
@@ -25,6 +41,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     env:
       CGO_ENABLED: "0"
+      NIB_RELEASE_VERSION: ${{ inputs.version }}
     steps:
       - uses: actions/checkout@v4
         env:
@@ -48,12 +65,26 @@ jobs:
       - name: Test desktop
         working-directory: desktop
         run: npm test
+      - name: Set release version
+        if: inputs.version != ''
+        working-directory: desktop
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! "$NIB_RELEASE_VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Release version must be a semantic tag such as v0.2.0"
+            exit 1
+          fi
+          npm version "${NIB_RELEASE_VERSION#v}" --no-git-tag-version --allow-same-version
       - name: Build native handler and stage resources
         shell: bash
         run: |
-          bash scripts/build-handler.sh "bin/nib-handler$(go env GOEXE)"
+          if [[ -n "$NIB_RELEASE_VERSION" ]]; then
+            bash scripts/build-handler.sh "bin/nib-handler$(go env GOEXE)" "$NIB_RELEASE_VERSION"
+          else
+            bash scripts/build-handler.sh "bin/nib-handler$(go env GOEXE)"
+          fi
           bash scripts/package-resources.sh
-      - name: Smoke test native desktop window
         shell: bash
         run: |
           if [[ "$RUNNER_OS" == "Linux" ]]; then
@@ -75,7 +106,7 @@ jobs:
           cp -R "$mount_point/NiB Desktop.app" "$app_root/NiB Desktop.app"
           hdiutil detach "$mount_point"
           trap - EXIT
-          node desktop/test/installed-smoke.cjs "$app_root/NiB Desktop.app/Contents/MacOS/NiB Desktop" "$(pwd)/resources"
+          NIB_TEST_SYNTHETIC_DEMO=${{ inputs.real_forecast && runner.os != 'macOS' }} node desktop/test/installed-smoke.cjs "$app_root/NiB Desktop.app/Contents/MacOS/NiB Desktop" "$(pwd)/resources"
       - name: Install and smoke test Windows app
         if: runner.os == 'Windows'
         shell: pwsh
@@ -85,6 +116,7 @@ jobs:
           $app = Join-Path $env:LOCALAPPDATA 'Programs\nib-desktop\NiB Desktop.exe'
           for ($attempt = 0; $attempt -lt 30 -and -not (Test-Path $app); $attempt++) { Start-Sleep -Seconds 1 }
           if (-not (Test-Path $app)) { throw "Installed app not found: $app" }
+          $env:NIB_TEST_SYNTHETIC_DEMO = "${{ inputs.real_forecast && runner.os != 'macOS' }}"
           node desktop/test/installed-smoke.cjs $app (Resolve-Path resources).Path
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Smoke test Linux AppImage
@@ -94,7 +126,7 @@ jobs:
           chmod +x desktop/dist/*.AppImage
           appimage="$(realpath desktop/dist/*.AppImage)"
           test -f "$appimage"
-          xvfb-run -a env APPIMAGE_EXTRACT_AND_RUN=1 node desktop/test/installed-smoke.cjs "$appimage" "$(pwd)/resources"
+          xvfb-run -a env APPIMAGE_EXTRACT_AND_RUN=1 NIB_TEST_SYNTHETIC_DEMO=${{ inputs.real_forecast && runner.os != 'macOS' }} node desktop/test/installed-smoke.cjs "$appimage" "$(pwd)/resources"
       - uses: actions/upload-artifact@v4
         with:
           name: nib-desktop-${{ runner.os }}-${{ runner.arch }}

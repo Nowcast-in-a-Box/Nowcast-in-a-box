@@ -8,7 +8,7 @@
 * { box-sizing: border-box; }
 body { margin: 0; padding: clamp(1rem, 6vw, 4rem) 1rem; }
 main {
-  max-width: 36rem;
+  max-width: 44rem;
   margin: auto;
   padding: clamp(1.25rem, 5vw, 2.5rem);
   background: white;
@@ -18,7 +18,7 @@ main {
 header p { margin: 0; color: #5b6776; }
 h1 { margin: .2rem 0 1.5rem; font-size: 2rem; line-height: 1.15; }
 dl { margin: 0; }
-dl div {
+dl > div {
   display: grid;
   grid-template-columns: 5rem minmax(0, 1fr);
   gap: .75rem;

@@ -51,12 +51,32 @@ async function start() {
     check ??= runtime.check().finally(() => { check = null; });
     return check;
   });
-  ipcMain.handle('startup:open', async event => {
+  ipcMain.handle('startup:doctor', event => {
+    localCaller(event);
+    return runtime.doctor();
+  });
+  ipcMain.handle('startup:prepare', event => {
+    localCaller(event);
+    return runtime.prepareResources();
+  });
+  ipcMain.handle('startup:demo', async event => {
+    localCaller(event);
+    return runtime.setupDemo(runtimePaths(app).demoRoot);
+  });
+  ipcMain.handle('startup:data-folder', async event => {
+    localCaller(event);
+    const result = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'] });
+    if (result.canceled) return null;
+    await runtime.api('/v1/settings', { method: 'PATCH', body: { data_id: 'cma_radar', data_root: result.filePaths[0] } });
+    return result.filePaths[0];
+  });
+  ipcMain.handle('startup:open', async (event, page) => {
     localCaller(event);
     if (!runtime.identity) throw new Error('Check the Handler connection first.');
     const latest = await identify(runtime.identity.origin);
     if (latest.id !== runtime.identity.id) throw new Error('The Handler changed. Choose Check again.');
-    await win.loadURL(latest.origin + '/');
+    const requestedPage = ['pipelines', 'execution', 'visualization', 'settings'].includes(page) ? page : '';
+    await win.loadURL(latest.origin + '/' + (requestedPage ? '#' + requestedPage : ''));
   });
   ipcMain.handle('workbench:pick-folder', async event => {
     workbenchCaller(event);

@@ -44,6 +44,18 @@ function prepareForecastData(sourceRoot, targetRoot) {
   return targetRoot;
 }
 async function runRealForecast(cdp, dataRoot) {
+  await cdp.evaluate(`api('/v1/resources/prepare', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data_id: 'cma_radar', models: ['pysteps_lk'] }) })`);
+  let resources;
+  for (let attempt = 0; attempt < 900; attempt++) {
+    resources = await cdp.evaluate(`api('/v1/resources')`);
+    const groups = [resources.diagnostics, resources.execution].filter(Boolean);
+    if (groups.some(group => group.status === 'failed')) throw new Error(JSON.stringify(resources));
+    if (groups.length === 2 && groups.every(group => ['ready', 'prepared'].includes(group.status))) break;
+    if (attempt % 30 === 0) console.log('Preparing CMA demo resources:', JSON.stringify(resources));
+    await delay(2000);
+  }
+  assert.ok([resources.diagnostics, resources.execution].every(group => ['ready', 'prepared'].includes(group.status)), 'Resource preparation did not finish');
+  console.log('PASS real Docker resources: diagnostics and pysteps_lk ready');
   const settings = await cdp.evaluate(`api('/v1/settings', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data_id: 'cma_radar', data_root: ${JSON.stringify(dataRoot)} }) })`);
   assert.equal(settings.data_roots.cma_radar, dataRoot);
   const status = await cdp.evaluate(`api('/v1/status')`);
@@ -97,7 +109,11 @@ async function main() {
   assert.ok(executable && resources, 'usage: installed-smoke.cjs <app-executable> <resources-directory>');
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'NiB installed smoke '));
   const configPath = path.join(root, 'config.yaml');
-  const forecastRoot = process.env.NIB_TEST_DATA_ROOT ? prepareForecastData(process.env.NIB_TEST_DATA_ROOT, path.join(root, 'forecast-data')) : null;
+  const forecastRoot = process.env.NIB_TEST_DATA_ROOT
+    ? prepareForecastData(process.env.NIB_TEST_DATA_ROOT, path.join(root, 'forecast-data'))
+    : process.env.NIB_TEST_SYNTHETIC_DEMO === 'true'
+      ? require('../demo.cjs').createSyntheticDemo(path.join(root, 'forecast-data'))
+      : null;
   const ports = await Promise.all([freePort(), freePort(), freePort(), freePort()]);
   const [debugPort, handlerPort, reviewPort, diagnosticsPort] = ports;
   const origins = [
@@ -179,6 +195,10 @@ async function main() {
     debug('checking Handler again');
     await waitFor(cdp, 'packaged startup did not recover after Check again',
       `document.querySelector('#handler')?.textContent === 'Connected' && !document.querySelector('#open').disabled`);
+    assert.equal(await cdp.evaluate(`typeof window.nib?.chooseDataFolder`), 'function');
+    assert.equal(await cdp.evaluate(`typeof window.nib?.createDemo`), 'function');
+    await cdp.evaluate(`document.querySelector('#demo').click()`);
+    await waitFor(cdp, 'local synthetic demo did not complete', `document.querySelector('#guidance')?.textContent.includes('"nib-synthetic-demo" are ready')`, 30000);
     await cdp.evaluate(`document.querySelector('#open').click()`);
     debug('opening workbench');
     await waitFor(cdp, 'packaged workbench did not open',

@@ -7,7 +7,7 @@
   "main": "main.cjs",
   "scripts": {
     "start": "electron .",
-    "test": "node --test test/*.test.cjs",
+    "test": "node --check startup.js && node --test test/*.test.cjs",
     "dist": "electron-builder --publish never"
   },
   "devDependencies": {
