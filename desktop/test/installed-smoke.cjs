@@ -93,17 +93,23 @@ async function freePort() {
 }
 
 async function assertPortClosed(port) {
-  const server = net.createServer();
-  try {
-    await new Promise((resolve, reject) => {
-      server.once('error', reject);
-      server.listen(port, '127.0.0.1', resolve);
-    });
-  } finally {
-    if (server.listening) await new Promise(resolve => server.close(resolve));
+  for (let attempt = 0; attempt < 50; attempt++) {
+    const server = net.createServer();
+    try {
+      await new Promise((resolve, reject) => {
+        server.once('error', reject);
+        server.listen(port, '127.0.0.1', resolve);
+      });
+      return;
+    } catch (error) {
+      if (error.code !== 'EADDRINUSE') throw error;
+      await delay(100);
+    } finally {
+      if (server.listening) await new Promise(resolve => server.close(resolve));
+    }
   }
+  throw new Error(`Port ${port} is still occupied after Desktop closed`);
 }
-
 async function main() {
   const [executable, resources] = process.argv.slice(2);
   assert.ok(executable && resources, 'usage: installed-smoke.cjs <app-executable> <resources-directory>');
