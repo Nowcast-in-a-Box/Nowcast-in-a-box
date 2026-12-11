@@ -159,7 +159,7 @@ async function main() {
     `--user-data-dir=${path.join(root, 'profile')}`,
   ];
   if (process.platform === 'linux' && process.env.GITHUB_ACTIONS === 'true') args.unshift('--no-sandbox');
-  const child = spawn(executable, args, { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(executable, args, { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32' });
   debug(`spawn ${executable}`);
   let output = '';
   child.stdout.on('data', chunk => { output = (output + chunk).slice(-20000); });
@@ -231,9 +231,18 @@ async function main() {
   } finally {
     cdp?.close();
     if (!exited) {
-      child.kill('SIGTERM');
-      await Promise.race([exit, delay(5000)]);
-      if (!exited) child.kill('SIGKILL');
+      if (process.platform === 'win32') {
+        child.kill('SIGTERM');
+        await Promise.race([exit, delay(5000)]);
+        if (!exited) child.kill('SIGKILL');
+      } else {
+        const signal = name => { try { process.kill(-child.pid, name); } catch {} };
+        signal('SIGTERM');
+        await Promise.race([exit, delay(5000)]);
+        signal('SIGKILL');
+      }
+      child.stdout.destroy();
+      child.stderr.destroy();
     }
     if (output && process.env.NIB_TEST_DEBUG) console.error(output);
     fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });

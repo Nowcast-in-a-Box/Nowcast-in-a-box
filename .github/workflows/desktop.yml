@@ -39,7 +39,7 @@ jobs:
           - os: ubuntu-latest
             extension: AppImage
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       CGO_ENABLED: "0"
       NIB_RELEASE_VERSION: ${{ inputs.version }}
@@ -94,6 +94,14 @@ jobs:
           else
             node desktop/test/smoke.cjs
           fi
+      - name: Build local forecast images
+        if: inputs.real_forecast
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker build -f diagnostics/Dockerfile -t nib-diagnostics:automatic-flow-basemap-v1 .
+          docker build -f adapters/cma_radar/Dockerfile -t nib-reader-cma-radar:local-v1 .
+          docker build -f adapters/cma_radar/pysteps_lk/Dockerfile -t nib-pysteps-lk:cma-1 .
       - name: Build installer
         working-directory: desktop
         run: npm run dist
