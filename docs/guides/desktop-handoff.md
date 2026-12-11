@@ -63,3 +63,19 @@ Revision `320388591c2fc7cc90e650f3c647016d3492e977` passed the full local preche
 The installed-app smoke starts each packaged artifact with a missing configuration, supplies a valid configuration, selects **Check again**, opens all four workbench pages, and closes gracefully. A separate installed macOS arm64 run also completed a real Docker forecast from a synthetic 26-frame CMA window and opened its report in the same window. Run ID: `20261206T074315Z-e865497b1ddd0c4a`. This checks the workflow, not forecast skill.
 
 These artifacts are unsigned test builds. CI targets each hosted runner's native CPU only: macOS arm64 and Windows/Linux x64. Real Docker forecast verification was performed on macOS arm64; Windows and Linux have installed startup/workbench smoke coverage but no real forecast run in this record.
+
+## Verification record: 2026-12-11
+
+Revision `f69b3d5f3dd0d39abf840f7a9cbe40bc4047d918` added the release workflow, first-run Doctor, local synthetic demo, and forecast CI.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Local `scripts/run-tests.sh` | Passed | Ruff, Go vet/tests, 216 adapter/runtime tests, 658 verification tests, and 190 visualization tests passed; data-dependent tests skipped as reported by the runner. |
+| Desktop unit tests | Passed | 7/7 tests, including synthetic CREF generation, authenticated APIs, writable demo paths, connection recovery, and packaged upgrade behavior. |
+| Standard CI | Passed | [Run 48729245080](https://github.com/Nowcast-in-a-Box/Nowcast-in-a-box/actions/runs/48729245080) |
+| Three-platform installed smoke | Passed | [Desktop run 48729245130](https://github.com/Nowcast-in-a-Box/Nowcast-in-a-box/actions/runs/48729245130) |
+| Linux real Docker forecast/report | Passed | [Desktop run 48729380297](https://github.com/Nowcast-in-a-Box/Nowcast-in-a-box/actions/runs/48729380297), forecast run `20261211T063746Z-b961b4294a85bc18` reached `succeeded` and its report opened in the installed AppImage. |
+
+The Linux forecast run built the diagnostics, CMA reader, and `pysteps_lk` images, prepared both resource groups, generated a 512x512 synthetic CREF mosaic covering the runtime 3 km regional grid, and completed the installed-app forecast/report flow without private sample data. The local packaged macOS arm64 run also passed this flow with forecast run `20261211T052038Z-56bdabd6408a9580`. These checks verify workflow integration, not forecast skill.
+
+Windows CI verifies the normal per-user NSIS installation, startup/retry flow, local demo creation, four workbench pages, and graceful close. GitHub's hosted Windows runner uses Windows Server with Windows containers only, so it cannot run the Linux forecast images. This is a CI-runner limitation; NiB Desktop continues to target ordinary Windows user machines with Docker Desktop.
