@@ -94,6 +94,18 @@ jobs:
           else
             node desktop/test/smoke.cjs
           fi
+      - name: Use Linux containers on Windows
+        if: inputs.real_forecast && runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          & "$env:ProgramFiles\Docker\Docker\DockerCli.exe" -SwitchDaemon
+          for ($attempt = 0; $attempt -lt 24; $attempt++) {
+            $os = & docker info --format '{{.OSType}}' 2>$null
+            if ($LASTEXITCODE -eq 0 -and $os -eq 'linux') { exit 0 }
+            Start-Sleep -Seconds 5
+          }
+          docker info
+          throw 'Docker did not switch to Linux containers.'
       - name: Build local forecast images
         if: inputs.real_forecast && runner.os != 'macOS'
         shell: bash
