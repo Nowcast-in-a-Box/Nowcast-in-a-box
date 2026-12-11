@@ -115,9 +115,10 @@ async function main() {
   assert.ok(executable && resources, 'usage: installed-smoke.cjs <app-executable> <resources-directory>');
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'NiB installed smoke '));
   const configPath = path.join(root, 'config.yaml');
+  const syntheticDemo = process.env.NIB_TEST_SYNTHETIC_DEMO === 'true';
   const forecastRoot = process.env.NIB_TEST_DATA_ROOT
     ? prepareForecastData(process.env.NIB_TEST_DATA_ROOT, path.join(root, 'forecast-data'))
-    : process.env.NIB_TEST_SYNTHETIC_DEMO === 'true'
+    : syntheticDemo
       ? require('../demo.cjs').createSyntheticDemo(path.join(root, 'forecast-data'))
       : null;
   const ports = await Promise.all([freePort(), freePort(), freePort(), freePort()]);
@@ -140,7 +141,7 @@ async function main() {
     visualization: { models: ['pysteps_lk'] },
   }));
 
-  const useHostDocker = Boolean(process.env.NIB_TEST_SYNTHETIC_DEMO || process.env.NIB_TEST_DATA_ROOT);
+  const useHostDocker = Boolean(syntheticDemo || process.env.NIB_TEST_DATA_ROOT);
   const env = { ...process.env };
   for (const key of Object.keys(env)) {
     if (/^(NIB_|ELECTRON_RUN_AS_NODE|NODE_OPTIONS$)/i.test(key)) delete env[key];
