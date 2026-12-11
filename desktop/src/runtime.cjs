@@ -42,7 +42,7 @@ function isAllowedAppURL(value, ports) {
   }
 }
 
-async function ensureHandler({ url, configPath, expectedVersion, runStatus, spawnStart, fetchStatus, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), attempts = 40 }) {
+async function ensureHandler({ url, configPath, expectedVersion, expectedDesktopUI, runStatus, spawnStart, fetchStatus, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), attempts = 40 }) {
   let running = await runStatus();
   if (!running) await spawnStart();
   let lastError;
@@ -57,10 +57,13 @@ async function ensureHandler({ url, configPath, expectedVersion, runStatus, spaw
         if (path.resolve(status.config_file) !== path.resolve(configPath)) {
           throw new Error('A Handler with a different configuration is already running');
         }
+        if (expectedDesktopUI && status.desktop_ui !== expectedDesktopUI) {
+          throw new Error('A different Desktop console build is running');
+        }
         return status;
       } catch (error) {
         lastError = error;
-        if (/different Handler|different configuration/.test(error.message)) throw error;
+        if (/different Handler|different configuration|different Desktop console/.test(error.message)) throw error;
       }
     }
     if (index < attempts - 1) await sleep(500);

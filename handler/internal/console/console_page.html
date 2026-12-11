@@ -642,6 +642,88 @@
   .catalog-group { border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
   .catalog-group ul { padding-left: 1.3em; }
   .workflow-note { margin-top: 10px; }
+  body[data-desktop] {
+    --rail: 224px;
+    --blue: #0878c4;
+    --blue-deep: #075b9e;
+    --blue-soft: #d9effd;
+    --paper: #f3f6fa;
+    --bg: #f3f6fa;
+    --ink: #142944;
+    --muted: #50677e;
+    --line: #dce4ee;
+    --radius: 9px;
+    --button-radius: 7px;
+    font: 14px/1.5 "Segoe UI", system-ui, sans-serif;
+  }
+  body[data-desktop] :is(h1, h2, h3) { color: var(--ink); }
+  body[data-desktop] h1 { font-size: 26px; letter-spacing: -.018em; }
+  body[data-desktop] h2 { font-size: 17px; }
+  body[data-desktop] .sidebar { background: #142944; }
+  body[data-desktop] .app-shell { margin: 0 0 0 var(--rail); padding: 0; border-radius: 0; }
+  body[data-desktop] .topbar { min-height: 82px; margin: 0; padding: 12px 24px; align-items: center; border-bottom: 1px solid var(--line); background: var(--surface); }
+  body[data-desktop] #status-chip:not(.runtime-status--disconnected) { display: inline-flex; }
+  body[data-desktop] main { padding: 24px; }
+  #desktop-nav .nav-section-title { display: block; padding: 0 10px; font-size: 11px; font-weight: 600; color: #b3c7dd; }
+  #desktop-nav .nav-item { flex-direction: row; justify-content: flex-start; align-items: center; gap: 10px; }
+  #desktop-nav .nav-item--active { background: #d9effd; color: #075b9e; }
+  #desktop-nav .nav-item svg { width: 17px; height: 17px; flex: none; }
+  #collapse-rail { margin-top: auto; }
+  body[data-desktop] .sidebar-note { margin-top: 12px; }
+  body[data-desktop][data-rail-collapsed] { --rail: 64px; }
+  body[data-rail-collapsed] :is(.brand-copy, .nav-section-title, #desktop-nav .nav-label, .sidebar-note) { display: none; }
+  body[data-rail-collapsed] #desktop-nav .nav-item { justify-content: center; padding-inline: 0; }
+  body[data-rail-collapsed] #collapse-rail { padding-inline: 0; }
+  body[data-desktop] .quick-actions { display: none; }
+  .phase-actions, .phase-overview-detail { display: grid; gap: 14px; margin-bottom: 14px; }
+  .phase-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .phase-overview-detail { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .phase-actions .panel, .phase-overview-detail .panel { margin: 0; padding: 16px; }
+  .phase-actions .panel p, .phase-overview-detail .panel p, #recent-workflows { margin-block: 8px; }
+  #recent-workflows ul { padding-inline-start: 16px; margin-block: 6px; }
+  #overview-roots { overflow-wrap: anywhere; }
+  body[data-desktop] #desktop-overview .overview-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body[data-desktop] #desktop-overview .overview-card:nth-child(even) { display: none; }
+  #phase-workflows { display: grid; grid-template-columns: minmax(160px, .7fr) minmax(195px, 1fr) minmax(320px, 1.4fr); gap: 14px; align-items: start; }
+  #phase-workflows > * { min-width: 0; }
+  #phase-workflows #orders-view { margin-top: 0 !important; }
+  #phase-workflows :is(#orders-view, #import, #phase-topology) { padding: 14px; }
+  #phase-workflows #orders-view .order-card { display: block; padding: 10px; }
+  #phase-workflows #orders-view .order-actions { margin-top: 10px; justify-content: start; }
+  #phase-workflows #orders-view .order-meta { display: none; }
+  #phase-workflows #import { margin-bottom: 12px; }
+  #phase-workflows #import .section-heading { flex-wrap: wrap; }
+  #phase-workflows #import .import-row { display: grid; grid-template-columns: minmax(0, 1fr); }
+  #phase-workflows #order-editor[open] { position: static; width: 100%; max-height: none; margin: 0; padding: 16px; overflow: visible; box-shadow: none; }
+  #phase-workflows #order-editor .editor-scroll { overflow: visible; }
+  #phase-workflows #order-editor .editor-footer { margin-inline: -16px; padding: 12px 16px 0; }
+  #phase-workflows #order-editor .parameter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #phase-workflows #order-editor .editor-footer { position: sticky; top: 0; z-index: 2; background: var(--surface); box-shadow: 0 4px 6px -6px #50677e; padding-bottom: 9px; }
+  #phase-workflows .window-picker { grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: 128px; padding: 6px; }
+  #phase-workflows .window-option { flex-direction: row; align-items: center; flex-wrap: wrap; padding: 6px 8px; gap: 5px; border-radius: 6px; }
+  #phase-workflows .editor-actions button { min-height: 36px; padding: 7px 10px; }
+  #phase-workflows .order-action-group legend { display: none; }
+  #phase-workflows #desktop-run-summary { font-size: 12px; }
+  #phase-workflows #order-fields { margin-top: 12px; }
+  .phase-node { border: 1px solid var(--line); background: var(--paper); border-left: 3px solid var(--blue); padding: 10px 12px; border-radius: 7px; overflow-wrap: anywhere; }
+  .phase-flow { list-style: none; padding: 0; margin: 12px 0 0; }
+  .phase-flow > li + li::before { content: "↓"; display: block; line-height: 20px; color: var(--blue-deep); text-align: center; }
+  .phase-models { display: grid; gap: 6px; }
+  .phase-run-filters { display: flex; flex-wrap: wrap; gap: 12px; margin: 8px 0 16px; }
+  .phase-run-filters label { display: grid; gap: 3px; }
+  #phase-run-review { width: min(520px, calc(100% - 32px)); }
+  #phase-review-summary, #phase-demo-status { margin-block: 12px; }
+  .phase-capabilities { margin-block: 10px; }
+  body[data-desktop]:is([data-page="visualization"], [data-page="verification"]) #run-inspector > :is(#run-stage-timeline, #run-summary, #phase-cancel-note, #run-freeze-note) { display: none; }
+  body[data-desktop] #run-title:focus { outline: none; }
+  @media (max-width: 1080px) {
+    #phase-workflows { grid-template-columns: minmax(168px, 1fr) minmax(335px, 2fr); }
+    #phase-topology { grid-column: 1; grid-row: 2; }
+    #phase-config { grid-column: 2; grid-row: 1 / span 2; }
+  }
+  @media (max-width: 850px) {
+    .phase-actions, .phase-overview-detail { grid-template-columns: 1fr; }
+  }
 </style>
 </head>
 <body>
@@ -670,13 +752,8 @@
         <a class="nav-item" href="#settings" title="Settings" aria-label="Settings"><span class="ui-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h8m5 0h5M3 17h3m5 0h10"/><circle cx="13" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></span><span class="nav-label">Settings</span></a>
       </div>
     </nav>
-    <nav id="desktop-nav" aria-label="Desktop workflow" hidden>
-      <a class="nav-item" href="#dashboard">Home</a>
-      <a class="nav-item" href="#orders/new">New Forecast</a>
-      <a class="nav-item" href="#models">Model Hub</a>
-      <a class="nav-item" href="#history">Forecast Results</a>
-      <a class="nav-item" href="#settings">Settings</a>
-    </nav>
+    <nav id="desktop-nav" aria-label="Desktop navigation" hidden></nav>
+    <button id="collapse-rail" class="secondary" type="button" aria-controls="desktop-nav" aria-expanded="true" hidden>Collapse sidebar</button>
     <p class="sidebar-note"><strong>Local mode</strong> Offline inference with local images and weights</p>
   </aside>
 
@@ -709,6 +786,15 @@
           </article>
         </div>
         <div id="desktop-overview" hidden>
+          <div class="phase-actions" aria-label="Start a forecast">
+            <article class="panel"><h2>Run Demo</h2><p>Use one sample from a local CMA Radar folder.</p><a class="primary" href="#orders/demo">Set up demo</a></article>
+            <article class="panel"><h2>New Workflow</h2><p>Choose your data, time windows and forecast models.</p><a class="secondary" href="#orders/new">Create workflow</a></article>
+            <article class="panel"><h2>Open Latest Forecast</h2><p id="latest-product-hint" role="status">Looking for saved forecast products…</p><a class="secondary" id="latest-product-link" hidden>Open Visualise</a></article>
+          </div>
+          <div class="phase-overview-detail">
+            <article class="panel"><h2>Recent workflows</h2><div id="recent-workflows" role="status">Loading workflows…</div></article>
+            <article class="panel"><h2>Data freshness</h2><p id="overview-roots" role="status">Checking configured folders…</p><p class="muted">Local archive folders have no verified live feed.</p><a href="#data">Manage data sources</a></article>
+          </div>
           <div class="overview-grid">
             <article class="overview-card"><div class="overview-copy"><span>Docker Engine</span><strong id="desktop-docker">Checking…</strong><small id="desktop-engine">Connecting to the local engine</small></div></article>
             <article class="overview-card"><div class="overview-copy"><span>Compute</span><strong id="desktop-compute"></strong><small>GPU availability depends on the model and Docker host</small></div></article>
@@ -805,6 +891,15 @@
         <div id="options-error" role="status"></div>
       </section>
 
+      <dialog class="panel editor-dialog" id="phase-run-review" aria-labelledby="phase-review-title">
+        <h2 id="phase-review-title">Review &amp; run</h2>
+        <p id="phase-review-summary"></p>
+        <p class="muted">The Handler checks readiness before inference and freezes these settings in the run record.</p>
+        <form method="dialog" class="form-actions">
+          <button class="secondary" value="back" autofocus>Back to workflow</button>
+          <button class="primary" value="run">Run forecast</button>
+        </form>
+      </dialog>
       <dialog class="panel editor-dialog" id="order-editor" aria-labelledby="editor-title">
         <div class="section-heading"><h2 id="editor-title">Order settings</h2><button id="close-order" class="secondary table-button dialog-close" type="button">Close</button></div>
         <p class="heading-note" id="editor-revision"></p>
@@ -944,6 +1039,12 @@
           <h2 id="runs-heading">Recent runs</h2>
           <label class="run-filter" for="order-filter">Order <select id="order-filter"><option value="">All runs</option></select></label>
         </div>
+        <div id="phase-run-filters" class="phase-run-filters" hidden>
+          <label>Status<select id="phase-run-status"><option value="">Any status</option><option value="queued">Queued</option><option value="running">Running</option><option value="succeeded">Succeeded</option><option value="partial">Partial</option><option value="failed">Failed</option><option value="interrupted">Interrupted</option></select></label>
+          <label>Model<select id="phase-run-model"><option value="">Any model</option></select></label>
+          <label>From (UTC)<input id="phase-run-from" type="date"></label>
+          <label>Through (UTC)<input id="phase-run-through" type="date"></label>
+        </div>
         <p id="run-workspace-help" class="muted" hidden></p>
         <span class="sr-only" id="runs-filter" role="status">All runs</span>
         <div id="runs-error" role="status"></div>
@@ -960,7 +1061,7 @@
         <section id="run-inspector" aria-labelledby="run-title" hidden>
           <a id="desktop-back-results" href="#history" class="secondary table-button" hidden>Back to forecast results</a>
           <h3 id="run-title" tabindex="-1">Run details</h3>
-          <p class="muted">Inputs are frozen. Start a new run to change them.</p>
+          <p id="run-freeze-note" class="muted">Inputs are frozen. Start a new run to change them.</p>
           <div id="run-detail-error" role="status"></div>
           <div id="run-stage-timeline" class="stage-rail" aria-label="Run stages" hidden></div>
           <div id="run-summary"></div>
@@ -1045,6 +1146,7 @@ function formatTime(value) {
   if (!value) return "";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
+  if (desktopMode) return date.toISOString().slice(0, 16).replace("T", " ") + " UTC";
   const sameYear = date.getFullYear() === new Date().getFullYear();
   return date.toLocaleString(undefined, {
     month: "short", day: "numeric",
@@ -1169,7 +1271,7 @@ function paintOrders() {
   const count = document.getElementById("nav-order-count");
   count.textContent = String(savedOrders.length);
   count.hidden = savedOrders.length === 0;
-  note("orders-note", savedOrders.length + (savedOrders.length === 1 ? " saved order" : " saved orders"));
+  note("orders-note", savedOrders.length + (desktopMode ? (savedOrders.length === 1 ? " saved workflow" : " saved workflows") : (savedOrders.length === 1 ? " saved order" : " saved orders")));
   const rows = [];
   for (const order of savedOrders) {
     const card = el("article");
@@ -1198,10 +1300,10 @@ function paintOrders() {
     main.append(meta);
     if (order.error) { const message = el("p", order.error); message.className = "order-error-copy"; main.append(message); }
     const actions = el("div"); actions.className = "order-actions";
-    const open = el("button", "Settings"); open.className = "secondary table-button"; open.type = "button";
+    const open = el("button", desktopMode ? "Open workflow" : "Settings"); open.className = "secondary table-button"; open.type = "button";
     open.addEventListener("click", () => openOrder(order));
     actions.append(open);
-    if (!order.read_only && !order.error) {
+    if (!desktopMode && !order.read_only && !order.error) {
       const remove = el("button", "Delete"); remove.className = "secondary table-button delete-order"; remove.type = "button";
       remove.addEventListener("click", () => deleteOrder(order, remove));
       const start = el("button", "Start new run"); start.className = "primary table-button"; start.type = "button";
@@ -1229,6 +1331,7 @@ async function loadRuns() {
   const generation = ++runsGeneration;
   const query = new URLSearchParams({ limit: String(runPageSize), offset: String(runOffset) });
   if (runOrderFilter) query.set("order_id", runOrderFilter);
+  if (desktopMode) applyDesktopRunFilters(query);
   try { page = await api("/v1/runs?" + query); }
   catch (cause) {
     if (generation !== runsGeneration) return;
@@ -1270,10 +1373,10 @@ async function loadRuns() {
         const actions = el("div"); actions.className = "cell-actions";
         const report = reportEntry(run);
         if (report || desktopMode) {
-          const label = desktopMode ? "Open result" : "Results";
+          const label = desktopMode ? (currentPage === "history" ? "Open run" : currentPage === "verification" ? "Open verification" : "Open map") : "Results";
           const link = el("a", label);
           link.className = "primary table-button row-link";
-          if (desktopMode) link.href = "#history/run/" + encodeURIComponent(run.id);
+          if (desktopMode) link.href = "#" + currentPage + "/run/" + encodeURIComponent(run.id);
           else {
             link.href = "/v1/runs/" + encodeURIComponent(run.id) + "/files/" + report.split("/").map(encodeURIComponent).join("/");
             link.target = "_blank"; link.rel = "noopener";
@@ -1660,6 +1763,7 @@ async function loadOrderOptions() {
     $("sample-hint").textContent = "Times come from the selected local dataset. Up to " + orderOptions.max_batch_samples + " windows per run.";
     syncEditorActions();
     if (desktopMode) {
+      paintDesktopModelFilter(options.data);
       const total = options.data.reduce((sum, data) => sum + data.models.length, 0);
       $("desktop-model-count").textContent = total + " in catalog";
     }
@@ -1733,7 +1837,15 @@ async function loadSampleDay(dataId, eventId, selected) {
     if (generation !== sampleWindowsGeneration || eventId !== $("order-event").value) return;
     sampleWindows = (page.samples || []).filter(item => item && item.event_id === eventId && item.context_start_time);
     $("sample-hint").textContent = "Choose up to " + (orderOptions?.max_batch_samples || 1) + " windows per run.";
+    if (desktopMode && desktopDemo && !selected.size) {
+      const first = sampleWindows.find(item => item.ready);
+      if (first) selected.add(first.context_start_time);
+      $("phase-demo-status").textContent = first
+        ? "A runnable local window was selected. Review the region and check readiness before running."
+        : "No runnable window on this date. Choose another event or observation folder.";
+    }
     paintWindowsForEvent(eventId, selected);
+    if (desktopMode) syncDesktopForecastSummary();
   } catch (cause) {
     if (generation !== sampleWindowsGeneration) return;
     const hint = $("sample-hint");
@@ -2042,15 +2154,23 @@ function syncDiagnosticModels() {
     }
   }
 }
-function showOrder(detail, draft, { lockDraftData = true } = {}) {
+function showOrder(detail, draft, { lockDraftData = true, demo = false } = {}) {
+  if (desktopMode) {
+    desktopDemo = demo;
+    $("phase-demo-status").hidden = !demo;
+    $("phase-demo-status").textContent = demo ? "Use a local CMA Radar folder. Demo data is not bundled." : "";
+  }
   selectedOrder = detail; editorDirty = false; editorGeneration++;
   invalidatePreflight();
   const defaultData = desktopMode ? orderOptions.data.find(item => item.models.length) : orderOptions.data[0];
   const order = draft || detail?.order || { data_id: defaultData?.id || orderOptions.data[0]?.id, models: [], ...(desktopMode ? { visualization: {} } : {}) };
-  if (!$("order-editor").open) $("order-editor").showModal();
+  if (!$("order-editor").open) {
+    if (desktopMode) $("order-editor").show();
+    else $("order-editor").showModal();
+  }
   if (desktopMode) {
-    $("editor-title").textContent = detail ? "Template · " + order.order_id : draft?.order_id ? "Imported forecast" : "New forecast";
-    $("save-defaults").textContent = detail ? "Update template" : "Save as template";
+    $("editor-title").textContent = detail ? order.order_id : demo ? "Demo workflow" : draft?.order_id ? "Imported workflow" : "New workflow";
+    $("save-defaults").textContent = detail ? "Save changes" : "Save workflow";
   } else $("editor-title").textContent = detail ? "Order settings · " + order.order_id : draft?.order_id ? "Imported draft · " + order.order_id : "Create an order";
   const revision = detail?.revision || "";
   $("editor-revision").textContent = revision ? "Revision " + revision.slice(0, 12) + "…" : "Not saved";
@@ -2060,7 +2180,7 @@ function showOrder(detail, draft, { lockDraftData = true } = {}) {
   $("order-data").value = order.data_id;
   const lockedData = Boolean(detail || (draft && lockDraftData));
   $("order-data").disabled = lockedData;
-  $("data-hint").textContent = lockedData ? "Fixed by the imported order." : "Choose the dataset for this order.";
+  $("data-hint").textContent = demo ? "Dataset used by this demo." : lockedData ? "Fixed by the saved or imported order." : "Choose the dataset for this order.";
   $("order-event").replaceChildren();
   $("order-starts").replaceChildren();
   populateDataFields(order);
@@ -2126,7 +2246,7 @@ async function submitOrder(validateOnly) {
     else {
       showOrder(detail);
       await loadOrders();
-      if (desktopMode) $("editor-status").textContent = "Template saved.";
+      if (desktopMode) $("editor-status").textContent = "Workflow saved.";
       else await filterRuns(detail.order_id);
     }
   } catch (cause) {
@@ -2157,6 +2277,8 @@ async function openRun(id, view) {
   if (desktopMode) {
     clearDesktopResult(view);
     document.body.dataset.runDetail = "";
+    $("desktop-back-results").href = "#" + currentPage;
+    $("desktop-back-results").textContent = currentPage === "history" ? "Back to runs" : "Back to products";
   }
   selectedRunId = id; diagnosticsRunId = null;
   $("run-inspector").hidden = false; $("run-title").textContent = "Run · " + id;
@@ -2860,7 +2982,7 @@ async function repeatInference() {
   finally { repeatBusy = false; if (selectedRunId) await loadRunDetail(selectedRunId); }
 }
 const desktopMode = typeof window.nibDesktop?.chooseFolder === "function";
-const desktopTitles = {dashboard: "Home", models: "Model Hub", orders: "New Forecast", history: "Forecast Results"};
+const desktopTitles = {dashboard: "Overview", orders: "Workflows", history: "Runs", visualization: "Visualise", verification: "Verification", data: "Data Sources", models: "Model Hub", triggers: "Automation"};
 const runPages = ["orders", "history", "visualization", "verification"];
 const isRunPage = page => runPages.includes(page);
 let modelDraft = null;
@@ -2875,7 +2997,7 @@ if (desktopMode) {
 let currentPage = "", pendingPage = "", landing = "", resumeOrderEditor = false;
 async function loadDashboard() {
   try {
-    const overview = await api("/v1/dashboard", {signal:AbortSignal.timeout(8000)});
+    const overview = await api("/v1/dashboard" + (desktopMode ? "?products=1" : ""), {signal:AbortSignal.timeout(8000)});
     for (const [id, runs, empty] of [["dash-running", overview.active, "No active tasks."], ["dash-outcomes", overview.recent, "No recent outcomes."]]) {
       const rows = runs.map(run => {
         const li = el("li"), body = el("div"), link = el("a", run.order_id || run.id);
@@ -2889,16 +3011,7 @@ async function loadDashboard() {
       if (!rows.length) { const item = el("li", empty); item.className = "activity-empty"; rows.push(item); }
       $(id).replaceChildren(...rows);
     }
-    if (desktopMode) {
-      const latest = overview.recent.find(run => ["succeeded", "partial"].includes(run.status));
-      $("desktop-latest").replaceChildren();
-      if (latest) {
-        const link = el("a", latest.order_id || latest.id);
-        link.href = "#history/run/" + encodeURIComponent(latest.id);
-        $("desktop-latest").append(link);
-      } else $("desktop-latest").textContent = "No completed forecast";
-      $("desktop-latest-status").textContent = latest?.status || "";
-    }
+    if (desktopMode) paintDesktopLatest(overview.latest_product);
     const hasRuns = overview.active.length > 0 || overview.recent.length > 0;
     $("dashboard-activity").hidden = !hasRuns; $("first-run").hidden = hasRuns; $("dashboard-error").replaceChildren();
   } catch (cause) { $("first-run").hidden = true; $("dashboard-error").replaceChildren(noteBlock("Could not refresh activity: " + cause.message)); }
@@ -2911,12 +3024,15 @@ async function refresh() {
   try {
     const tasks = [loadStatus()];
     if (lifecycle !== "restarting") {
-      if (page === "dashboard") tasks.push(loadDashboard());
+      if (page === "dashboard") {
+        tasks.push(loadDashboard());
+        if (desktopMode) tasks.push(loadDesktopOverviewResources());
+      }
       if (["settings", "data"].includes(page) && !settingsCache) tasks.push(loadSettings());
       if ((isRunPage(page) || page === "models" || (desktopMode && page === "dashboard")) && !orderOptions) tasks.push(loadOrderOptions());
       if (isRunPage(page)) {
         tasks.push(loadOrders());
-        if (!desktopMode || page === "history") tasks.push(loadRuns());
+        if (!desktopMode || page !== "orders") tasks.push(loadRuns());
         if (selectedRunId) tasks.push(loadRunDetail(selectedRunId));
         if (!desktopMode && openLogId) tasks.push(loadRunLog(openLogId));
       }
@@ -2929,10 +3045,19 @@ async function refresh() {
     }
     if (page === currentPage && landing && landing === location.hash && !pendingPage) {
       const target = landing;
-      if (target === "#orders/new" && $("new-order").disabled) return;
+      if (["#orders/new", "#orders/demo"].includes(target) && $("new-order").disabled) return;
       landing = "";
       if (target === "#settings/datasets") {
         (document.querySelector('#dataset-list button[aria-pressed="true"]') || $("data-settings-title")).focus();
+      } else if (desktopMode && target.startsWith("#orders/edit/")) {
+        if (!orderOptions) return;
+        const id = target.slice("#orders/edit/".length);
+        const order = ordersCache?.find(item => (item.order_id || item.package_id) === id && item.source === "saved");
+        if (order) await openOrder(order);
+        else showActionError("That workflow is unavailable.");
+      } else if (target === "#orders/demo" && desktopMode) {
+        history.replaceState(null, "", "#orders");
+        startDesktopDemo();
       } else if (target === "#orders/new" || target === "#triggers/new") {
         history.replaceState(null, "", "#" + page);
         const button = $(page === "orders" ? "new-order" : "new-trigger");
@@ -2945,7 +3070,7 @@ async function refresh() {
         else if (page === "triggers") $("trigger-no-orders").querySelector("a").focus();
       } else if (isRunPage(page) && /^#[-a-z]+\/run\/[a-zA-Z0-9_-]+(?:\/(?:map|metrics|logs))?$/.test(target)) {
         const [, , id, view] = target.split("/");
-        await openRun(id, view);
+        await openRun(id, view || (page === "verification" ? "metrics" : undefined));
       }
     }
   } finally { refreshing = false; if (pendingPage) { pendingPage = ""; refresh(); } }
@@ -2953,15 +3078,10 @@ async function refresh() {
 function route() {
   const names = {dashboard:"Dashboard", settings:"Settings", orders:"Orders", triggers:"Triggers"};
   if (desktopMode) Object.assign(names, desktopTitles);
-  let [page, action, id] = location.hash.slice(1).split("/");
-  if (desktopMode && ["visualization", "verification", "data"].includes(page)) {
-    const target = page === "data" ? "#settings/datasets" : "#history" +
-      (action === "run" && /^[a-zA-Z0-9_-]+$/.test(id || "") ? "/run/" + id + (page === "verification" ? "/metrics" : "/map") : "");
-    history.replaceState(null, "", target);
-    page = target.slice(1).split("/")[0];
-  }
+  const [page] = location.hash.slice(1).split("/");
   const nextPage = Object.hasOwn(names, page) ? page : "dashboard";
   if (currentPage !== nextPage) {
+    if (desktopMode) ++runsGeneration;
     if ($("order-editor").open) { resumeOrderEditor = true; $("order-editor").close(); }
     if (currentPage === "triggers" && $("trigger-dialog").open) closeTriggerForm();
   }
@@ -2969,7 +3089,9 @@ function route() {
   if (location.hash !== "#orders/new") modelDraft = null;
   const help = $("run-workspace-help");
   const guidance = {
-    history: "Open a run to see its map, verification and logs."
+    history: "Open a run to see its stages, configuration and logs.",
+    visualization: "Open a saved forecast map. Cross-run comparison is unavailable in this release.",
+    verification: "Open verification generated by a run. Independent verification batches are unavailable in this release."
   };
   help.hidden = !guidance[nextPage];
   help.textContent = guidance[nextPage] || "";
@@ -2982,11 +3104,15 @@ function route() {
     delete document.body.dataset.runDetail;
   }
   document.body.dataset.page = currentPage; $("page-title").textContent = names[currentPage]; document.title = names[currentPage] + (desktopMode ? " | NiB Desktop" : " | NiB local console");
-  for (const link of document.querySelectorAll("nav a")) { const active = link.hash.split("/")[0] === "#" + (desktopMode && currentPage === "triggers" ? "settings" : currentPage); link.classList.toggle("nav-item--active", active); if (active) link.setAttribute("aria-current","page"); else link.removeAttribute("aria-current"); }
+  for (const link of document.querySelectorAll("nav a")) { const active = link.hash.split("/")[0] === "#" + currentPage; link.classList.toggle("nav-item--active", active); if (active) link.setAttribute("aria-current","page"); else link.removeAttribute("aria-current"); }
+  if (desktopMode) routeDesktopWorkspace();
   window.scrollTo(0,0); $("page-title").focus({preventScroll:true}); refresh();
   if (nextPage === "orders" && resumeOrderEditor) {
     resumeOrderEditor = false;
-    if (!$("order-editor").open) $("order-editor").showModal();
+    if (!$("order-editor").open) {
+      if (desktopMode) $("order-editor").show();
+      else $("order-editor").showModal();
+    }
     const starts = checked("sample-start");
     const eventId = $("order-event").value || selectedOrder?.order?.event_id || "";
     const order = { event_id: eventId, sample_starts: starts };
@@ -3032,10 +3158,10 @@ $("order-form").addEventListener("input", markOrderDirty);
 $("order-form").addEventListener("change", markOrderDirty);
 $("order-form").addEventListener("submit", event => {
   event.preventDefault();
-  if (desktopMode && event.submitter !== $("save-defaults")) void runDesktopForecast();
+  if (desktopMode && event.submitter !== $("save-defaults")) reviewDesktopForecast();
   else void submitOrder(false);
 });
-$("order-data").addEventListener("change", () => { populateDataFields(desktopMode ? { visualization: {} } : {}); markOrderDirty(); });
+$("order-data").addEventListener("change", () => { desktopDemo = false; populateDataFields(desktopMode ? { visualization: {} } : {}); markOrderDirty(); });
 $("order-event").addEventListener("change", () => { const dataId = $("order-data").value, eventId = $("order-event").value; if (dataId && eventId) void loadSampleDay(dataId, eventId, new Set()); markOrderDirty(); });
 $("order-models").addEventListener("change", syncDiagnosticModels);
 $("validate-order").addEventListener("click", () => submitOrder(true));

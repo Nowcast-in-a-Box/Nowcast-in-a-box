@@ -26,25 +26,33 @@ function desktopDetails(title, nodes, options = {}) {
 }
 
 function initDesktopWorkflow() {
-  $("orders-intro").hidden = false;
-  $("import").querySelector("h2").textContent = "Forecast setup";
-  $("new-order").textContent = "New forecast";
-  $("orders-view").querySelector("h2").textContent = "Saved templates";
+  initDesktopWorkspace();
+  $("orders-intro").hidden = true;
+  $("import").querySelector("h2").textContent = "Workflow library";
+  $("new-order").textContent = "New workflow";
+  $("orders-view").querySelector("h2").textContent = "Saved workflows";
   $("forecast-data-folder").hidden = $("forecast-model-readiness").hidden = false;
   $("desktop-run-summary").hidden = $("run-forecast").hidden = $("desktop-back-results").hidden = false;
-  $("editor-action-title").textContent = "Forecast actions";
+  $("editor-action-title").textContent = "Workflow actions";
+  $("run-forecast").textContent = "Review & run";
+  const actions = $("order-form").querySelector(".editor-footer .editor-actions");
+  actions.prepend($("validate-order"), $("save-defaults"), $("preflight-order"));
+  const fields = $("order-form").querySelector(".editor-scroll");
+  fields.before(actions.parentElement, $("desktop-run-summary"), $("editor-status"), $("editor-error"), $("preflight-status"), $("preflight-checks"));
+  $("close-order").textContent = "Close workflow";
   $("save-defaults").classList.replace("primary", "secondary");
-  $("save-defaults").textContent = "Save as template";
+  $("save-defaults").textContent = "Save workflow";
+  $("save-defaults").type = "button";
+  $("save-defaults").addEventListener("click", () => submitOrder(false));
   $("start-selected").classList.add("desktop-legacy");
   $("management-title").textContent = "Local preferences";
   $("management").querySelector(".page-intro p").textContent = "Manage observation folders and the local runtime.";
 
   desktopDetails("More: import YAML or Hub selection", [$("import-options")]);
   desktopDetails("Model information", [$("model-parameters")]);
-  $("forecast-more-host").append(desktopDetails("More forecast settings", [
+  $("forecast-more-host").append(desktopDetails("Advanced settings", [
     $("order-id-field"), $("order-diagnostics-heading"), $("order-diagnostics"),
-    $("saved-order-actions"), $("editor-revision"), $("validate-order"), $("preflight-order"),
-    $("preflight-status"), $("preflight-checks")
+    $("saved-order-actions"), $("editor-revision")
   ]));
   $("forecast-choose-folder").addEventListener("click", chooseForecastFolder);
   $("order-form").addEventListener("change", syncDesktopForecastSummary);
@@ -97,6 +105,241 @@ function initDesktopWorkflow() {
   });
 }
 
+const workspaceNavigation = [
+  ["Workspace", [
+    ["dashboard", "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"],
+    ["orders", "M3 3h6v6H3zM15 15h6v6h-6zM6 9v9h9M10 6h8v9"],
+    ["history", "M7 3h10v3H7zM5 5H3v16h18V5h-2M7 10h10M7 15h10"],
+    ["visualization", "m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16M15 5v16"],
+    ["verification", "M3 3v18h18M7 15l4-5 4 3 6-7"]
+  ]],
+  ["Resources", [
+    ["data", "M3 7h7l2 2h9v11H3zM3 7V4h8l2 2h7v3"],
+    ["models", "m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10"]
+  ]],
+  ["System", [
+    ["triggers", "m13 2-10 12h8l-1 8 11-13h-8z"],
+    ["settings", "M4 5h16M4 12h16M4 19h16M8 3v4M15 10v4M10 17v4"]
+  ]]
+];
+const desktopRunFilters = ["status", "model", "from", "through"];
+let desktopDemo = false;
+
+function initDesktopWorkspace() {
+  for (const [heading, pages] of workspaceNavigation) {
+    const group = el("div");
+    group.className = "nav-section";
+    const label = el("p", heading);
+    label.className = "nav-section-title";
+    group.append(label);
+    for (const [page, path] of pages) {
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("viewBox", "0 0 24 24");
+      svg.setAttribute("aria-hidden", "true");
+      svg.setAttribute("fill", "none");
+      svg.setAttribute("stroke", "currentColor");
+      svg.setAttribute("stroke-width", "1.6");
+      const stroke = document.createElementNS(svg.namespaceURI, "path");
+      stroke.setAttribute("d", path);
+      svg.append(stroke);
+      const name = desktopTitles[page] || "Settings";
+      const link = el("a");
+      link.className = "nav-item";
+      link.href = "#" + page;
+      link.title = name;
+      link.setAttribute("aria-label", name);
+      const text = el("span", name);
+      text.className = "nav-label";
+      link.append(svg, text);
+      group.append(link);
+    }
+    $("desktop-nav").append(group);
+  }
+  const collapse = $("collapse-rail");
+  collapse.hidden = false;
+  const railState = collapsed => {
+    document.body.toggleAttribute("data-rail-collapsed", collapsed);
+    collapse.textContent = collapsed ? "»" : "Collapse sidebar";
+    collapse.title = collapsed ? "Expand sidebar" : "Collapse sidebar";
+    collapse.setAttribute("aria-label", collapse.title);
+    collapse.setAttribute("aria-expanded", String(!collapsed));
+  };
+  railState(false);
+  collapse.onclick = () => railState(collapse.getAttribute("aria-expanded") === "true");
+
+  const workspace = el("div");
+  workspace.id = "phase-workflows";
+  workspace.hidden = true;
+  const library = el("div");
+  const topology = el("section");
+  topology.id = "phase-topology";
+  topology.className = "panel";
+  const flow = el("ol");
+  flow.id = "phase-flow";
+  flow.className = "phase-flow";
+  topology.append(el("h2", "Workflow topology"), flow);
+  const configuration = el("div");
+  configuration.id = "phase-config";
+  const empty = el("section");
+  empty.id = "phase-config-empty";
+  empty.className = "panel";
+  empty.append(el("h2", "Configuration"), el("p", "Create or open a workflow to configure it."));
+  $("import").before(workspace);
+  library.append($("import"), $("orders-view"));
+  const demoStatus = el("p");
+  demoStatus.id = "phase-demo-status";
+  demoStatus.className = "muted";
+  demoStatus.setAttribute("role", "status");
+  demoStatus.hidden = true;
+  $("editor-title").parentElement.after(demoStatus);
+  configuration.append(empty, $("order-editor"));
+  workspace.append(library, topology, configuration);
+  $("order-editor").addEventListener("close", () => {
+    if (!$("order-editor").open) paintWorkflowTopology();
+  });
+
+  const review = $("phase-run-review");
+  review.addEventListener("close", () => {
+    if (review.returnValue === "run" && currentPage === "orders" && $("order-editor").open) void runDesktopForecast();
+  });
+
+  for (const filter of desktopRunFilters) {
+    $("phase-run-" + filter).addEventListener("change", () => {
+      runOffset = 0;
+      void loadRuns();
+    });
+  }
+  const cancelNote = el("p", "Cancellation unavailable in Phase 1. The Handler has no safe per-run cancel API.");
+  cancelNote.className = "muted phase-capabilities";
+  cancelNote.id = "phase-cancel-note";
+  $("run-stage-timeline").after(cancelNote);
+}
+
+function routeDesktopWorkspace() {
+  $("phase-workflows").hidden = currentPage !== "orders";
+  $("phase-run-filters").hidden = currentPage !== "history";
+  if (currentPage === "orders") paintWorkflowTopology();
+}
+
+function paintWorkflowTopology(data, windows = [], models = []) {
+  const open = $("order-editor").open;
+  $("phase-config-empty").hidden = open;
+  if (!open) {
+    const none = el("li", "Create or open a workflow to preview its steps.");
+    $("phase-flow").replaceChildren(none);
+    return;
+  }
+  const node = (name, detail) => {
+    const box = el("div"); box.className = "phase-node";
+    box.append(el("strong", name), el("div", detail));
+    return box;
+  };
+  const branches = el("div");
+  branches.className = "phase-models";
+  branches.append(...(models.length ? models.map(name => node(name, "Forecast model")) : [node("Forecast models", "Choose a compatible model")]));
+  const diagnostics = ["visualization", "verification"].filter(kind => $("defaults-" + kind)?.checked);
+  const steps = [
+    node("Data", data?.name || "Choose a data source"),
+    node("Prepare", windows.length ? windows.length + " selected " + (windows.length === 1 ? "window" : "windows") : "Choose sample windows"),
+    branches,
+    node("Diagnostics", diagnostics.map(kind => kind === "visualization" ? "Visualise" : "Verification").join(" · ") || "No diagnostics selected")
+  ];
+  $("phase-flow").replaceChildren(...steps.map(step => {
+    const item = el("li");
+    item.append(step);
+    return item;
+  }));
+}
+
+function startDesktopDemo() {
+  if (!discardDraft()) return;
+  const data = orderOptions?.data.find(item => item.id === "cma_radar");
+  const model = data?.models.find(item => item.id === "nowcastnet");
+  if (!model) {
+    showActionError("Demo unavailable. This Handler does not advertise the CMA Radar NowcastNet model.");
+    return;
+  }
+  resumeOrderEditor = false;
+  showOrder(null, {data_id: data.id, models: [model.id], visualization: {}}, {demo: true});
+  $("forecast-choose-folder").focus();
+}
+
+function reviewDesktopForecast() {
+  if (editorBusy || forecastFolderBusy) return;
+  try {
+    if (!readOrder()) return;
+    $("editor-error").replaceChildren();
+    const review = $("phase-run-review");
+    if (review.open) return;
+    review.returnValue = "";
+    $("phase-review-summary").textContent = $("desktop-run-summary").textContent;
+    review.showModal();
+  } catch (cause) {
+    $("editor-error").replaceChildren(noteBlock(cause.message));
+  }
+}
+
+async function loadDesktopOverviewResources() {
+  const [orders, settings] = await Promise.allSettled([api("/v1/orders"), api("/v1/settings")]);
+  if (currentPage !== "dashboard") return;
+  const recent = $("recent-workflows");
+  const saved = orders.status === "fulfilled" ? (orders.value.orders || []).filter(order => order.source === "saved") : [];
+  if (saved.length) {
+    const list = el("ul");
+    saved.sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""));
+    for (const workflow of saved.slice(0, 5)) {
+      const id = workflow.order_id || workflow.package_id;
+      const link = el("a", id);
+      link.href = "#orders/edit/" + encodeURIComponent(id);
+      const item = el("li"); item.append(link); list.append(item);
+    }
+    recent.replaceChildren(list);
+  } else {
+    recent.textContent = orders.status === "fulfilled" ? "No saved workflows." : "Could not read saved workflows.";
+  }
+  const roots = $("overview-roots");
+  if (settings.status !== "fulfilled") {
+    roots.textContent = "Could not read observation settings.";
+    return;
+  }
+  const count = Object.values(settings.value.data_roots || {}).filter(Boolean).length;
+  roots.textContent = count ? count + (count === 1 ? " local folder configured." : " local folders configured.") : "No observation folders configured.";
+}
+
+function paintDesktopLatest(product) {
+  const link = $("latest-product-link");
+  link.hidden = !product?.run_id;
+  if (link.hidden) link.removeAttribute("href");
+  else link.href = "#visualization/run/" + encodeURIComponent(product.run_id);
+  const valid = product?.valid_time;
+  $("latest-product-hint").textContent = valid
+    ? product.model + " · valid " + valid.replace("T", " ").replace(/Z$/, " UTC")
+    : "No saved forecast product with a recorded valid time.";
+}
+
+function paintDesktopModelFilter(data) {
+  const select = $("phase-run-model");
+  const previous = select.value;
+  const models = new Map(data.flatMap(dataset => dataset.models.map(model => [model.id, model.name || model.id])));
+  const options = [...models].sort((a, b) => a[1].localeCompare(b[1])).map(([id, name]) => {
+    const option = el("option", name);
+    option.value = id;
+    return option;
+  });
+  const all = el("option", "Any model");
+  all.value = "";
+  select.replaceChildren(all, ...options);
+  select.value = models.has(previous) ? previous : "";
+}
+
+function applyDesktopRunFilters(query) {
+  if (currentPage !== "history") return;
+  for (const filter of desktopRunFilters) {
+    const value = $("phase-run-" + filter).value;
+    if (value) query.set(filter, value);
+  }
+}
+
 function forecastID() {
   return "forecast-" + new Date().toISOString().slice(0, 10) + "-" + crypto.randomUUID().slice(0, 8);
 }
@@ -113,6 +356,7 @@ function syncDesktopForecastSummary() {
     windows.length ? windows.length + (windows.length === 1 ? " window" : " windows") : "Choose a window",
     modelNames.length ? modelNames.join(", ") : "Choose a model", region
   ].filter(Boolean).join(" · ");
+  paintWorkflowTopology(data, windows, modelNames);
 }
 
 function paintForecastFolder(path) {
@@ -388,7 +632,7 @@ async function runDesktopForecast() {
     error.replaceChildren(noteBlock(cause.message + " Your forecast settings are still here."));
     $("run-forecast").focus();
   } finally {
-    $("run-forecast").textContent = "Run forecast";
+    $("run-forecast").textContent = "Review & run";
     editorBusy = false;
     syncEditorActions();
   }

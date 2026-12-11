@@ -1,4 +1,5 @@
 const { app, BrowserWindow, ipcMain, dialog, session } = require('electron');
+const fs = require('node:fs');
 const { execFile, spawn } = require('node:child_process');
 const { promisify } = require('node:util');
 const path = require('node:path');
@@ -8,6 +9,13 @@ const execFileAsync = promisify(execFile);
 const version = `v${app.getVersion()}`;
 let mainWindow;
 let appPorts = [];
+// An explicit development profile makes it possible to test a packaged-like
+// launcher without opening the operator's normal orders, settings or runs.
+const devProfile = process.env.NIB_DESKTOP_DEV_PROFILE;
+if (!app.isPackaged && devProfile && path.isAbsolute(devProfile)) {
+  fs.mkdirSync(devProfile, { recursive: true, mode: 0o700 });
+  app.setPath('userData', devProfile);
+}
 const singleInstance = app.requestSingleInstanceLock();
 
 if (!singleInstance) app.quit();
@@ -24,7 +32,7 @@ function bundledPath(...parts) {
 
 function secureWindow({ preload = false, parent } = {}) {
   const win = new BrowserWindow({
-    width: 1280, height: 850, minWidth: 900, minHeight: 640,
+    width: 1440, height: 900, minWidth: 900, minHeight: 640,
     show: false, parent,
     webPreferences: {
       preload: preload ? path.join(__dirname, 'preload.cjs') : undefined,
@@ -111,6 +119,7 @@ async function launch() {
       url: prepared.url,
       configPath: prepared.configPath,
       expectedVersion: version,
+      expectedDesktopUI: "2.0-phase1",
       runStatus: () => runStatus(binary, prepared.configPath),
       spawnStart: () => new Promise((resolve, reject) => {
         const child = spawn(binary, ['start', '-config', prepared.configPath], {

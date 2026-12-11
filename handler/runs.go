@@ -8,7 +8,9 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
+	"strings"
 	"time"
 )
 
@@ -128,6 +130,73 @@ func (s *Server) runManifest(id string) (map[string]any, error) {
 	return manifest, nil
 }
 
+// latestProduct indexes the recorded UTC valid times, including each batch sample.
+type latestProduct struct {
+	RunID     string    `json:"run_id"`
+	Model     string    `json:"model"`
+	ValidTime time.Time `json:"valid_time"`
+}
+
+func (s *Server) latestForecast(entries []os.DirEntry) *latestProduct {
+	var latest *latestProduct
+	runs, err := filepath.Abs(s.Config.Paths.Runs)
+	if err == nil {
+		runs, err = filepath.EvalSymlinks(runs)
+	}
+	if err != nil {
+		return nil
+	}
+	for _, entry := range entries {
+		id := entry.Name()
+		if !entry.IsDir() || !idPattern.MatchString(id) {
+			continue
+		}
+		root := filepath.Join(runs, id)
+		type productManifest struct {
+			Schema, ID string
+			Forecasts  map[string]struct{ Times []time.Time }
+			Samples    []struct{ Path string }
+		}
+		read := func(file string) (m productManifest) {
+			resolved, err := filepath.EvalSymlinks(file)
+			if err != nil || resolved != file {
+				return m
+			}
+			raw, err := os.ReadFile(file)
+			if err != nil || json.Unmarshal(raw, &m) != nil || (m.Schema != "nib.run.v1" && m.Schema != "nib.run.v2") {
+				return productManifest{}
+			}
+			return m
+		}
+		consider := func(m productManifest) {
+			for model, forecast := range m.Forecasts {
+				for _, valid := range forecast.Times {
+					_, offset := valid.Zone()
+					if valid.IsZero() || offset != 0 {
+						continue
+					}
+					if latest == nil || valid.After(latest.ValidTime) || (valid.Equal(latest.ValidTime) &&
+						(id > latest.RunID || (id == latest.RunID && model < latest.Model))) {
+						latest = &latestProduct{id, model, valid.UTC()}
+					}
+				}
+			}
+		}
+		m := read(filepath.Join(root, "manifest.json"))
+		if m.ID != id {
+			continue
+		}
+		consider(m)
+		for _, sample := range m.Samples {
+			base := filepath.Base(sample.Path)
+			if sample.Path == "samples/"+base && idPattern.MatchString(base) {
+				consider(read(filepath.Join(root, sample.Path, "manifest.json")))
+			}
+		}
+	}
+	return latest
+}
+
 // Dashboard reads live work independently of the bounded history preview.
 func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 	type row struct {
@@ -173,7 +242,11 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 		}
 		recent = append(recent, row{id, job.Request.OrderID, job.Status})
 	}
-	writeJSON(w, 200, map[string]any{"active": active, "recent": recent})
+	result := map[string]any{"active": active, "recent": recent}
+	if r.URL.Query().Get("products") == "1" {
+		result["latest_product"] = s.latestForecast(entries)
+	}
+	writeJSON(w, 200, result)
 }
 func (s *Server) handleRuns(w http.ResponseWriter, r *http.Request) {
 	offset, limit, err := pagination(r)
@@ -181,7 +254,22 @@ func (s *Server) handleRuns(w http.ResponseWriter, r *http.Request) {
 		runtimeError(w, 400, err)
 		return
 	}
-	orderID := r.URL.Query().Get("order_id")
+	query := r.URL.Query()
+	orderID, status, model := query.Get("order_id"), query.Get("status"), query.Get("model")
+	bounds := [2]time.Time{}
+	for i, key := range []string{"from", "through"} {
+		if value := query.Get(key); value != "" {
+			bounds[i], err = time.Parse(time.DateOnly, value)
+			if err != nil {
+				runtimeError(w, 400, fmt.Errorf("%s must be a UTC date (YYYY-MM-DD)", key))
+				return
+			}
+		}
+	}
+	if !bounds[0].IsZero() && !bounds[1].IsZero() && bounds[0].After(bounds[1]) {
+		runtimeError(w, 400, fmt.Errorf("from must be on or before through"))
+		return
+	}
 	entries, err := os.ReadDir(s.Config.Paths.Runs)
 	if os.IsNotExist(err) {
 		writeJSON(w, 200, map[string]any{"total": 0, "runs": []any{}})
@@ -207,6 +295,28 @@ func (s *Server) handleRuns(w http.ResponseWriter, r *http.Request) {
 		if orderID != "" {
 			job, ok := manifest["job"].(Job)
 			if !ok || job.Request.OrderID != orderID {
+				continue
+			}
+		}
+		if status != "" && manifest["status"] != status {
+			continue
+		}
+		job, _ := manifest["job"].(Job)
+		if model != "" {
+			forecasts, _ := manifest["forecasts"].(map[string]any)
+			order, _ := manifest["order"].(orders.Order)
+			if forecasts[model] == nil && !slices.Contains(job.Request.Models, model) && !slices.Contains(order.Models, model) {
+				continue
+			}
+		}
+		if !bounds[0].IsZero() || !bounds[1].IsZero() {
+			created := job.CreatedAt
+			stamp, _, _ := strings.Cut(id, "-")
+			if created.IsZero() {
+				created, _ = time.Parse("20060102T150405Z", stamp)
+			}
+			if created.IsZero() || (!bounds[0].IsZero() && created.Before(bounds[0])) ||
+				(!bounds[1].IsZero() && !created.Before(bounds[1].AddDate(0, 0, 1))) {
 				continue
 			}
 		}

@@ -170,6 +170,7 @@ type statusResponse struct {
 	ActiveJobs     int       `json:"active_jobs"`
 	Service        string    `json:"service"`
 	Version        string    `json:"version"`
+	DesktopUI      string    `json:"desktop_ui"`
 	Host           string    `json:"host"`
 	Port           string    `json:"port"`
 	ConfigFile     string    `json:"config_file"`
@@ -220,6 +221,7 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 		InstanceID: s.instanceID, StartedAt: s.startedAt, HandlerState: state, ActiveJobs: active,
 		Service:    "nib-handler",
 		Version:    Version,
+		DesktopUI:  "2.0-phase1",
 		Host:       cfg.Handler.Host,
 		Port:       strconv.Itoa(cfg.Handler.Port),
 		ConfigFile: source,
