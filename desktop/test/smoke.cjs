@@ -90,7 +90,13 @@ async function run() {
     for (const port of ports) (await listen(port)).close(); // Neither owned listener survived close.
     console.log(`PASS ${process.platform}/${process.arch}: startup, recheck, four workbench pages, owned Handler closed`);
   } finally {
-    fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    try {
+      fs.rmSync(root, { recursive: true, force: true, maxRetries: 30, retryDelay: 100 });
+    } catch (err) {
+      // Windows can retain the temporary Electron profile briefly after a successful close.
+      if (!['EPERM', 'EBUSY'].includes(err.code)) throw err;
+      console.warn(`Temporary smoke profile was retained: ${err.message}`);
+    }
   }
 }
 

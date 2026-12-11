@@ -246,7 +246,13 @@ async function main() {
       child.stderr.destroy();
     }
     if (output && process.env.NIB_TEST_DEBUG) console.error(output);
-    fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    try {
+      fs.rmSync(root, { recursive: true, force: true, maxRetries: 30, retryDelay: 100 });
+    } catch (err) {
+      // Windows can retain the temporary Electron profile briefly after a successful close.
+      if (!['EPERM', 'EBUSY'].includes(err.code)) throw err;
+      console.warn(`Temporary installed-app profile was retained: ${err.message}`);
+    }
   }
 }
 
