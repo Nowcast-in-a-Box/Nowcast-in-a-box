@@ -85,8 +85,7 @@ jobs:
             bash scripts/build-handler.sh "bin/nib-handler$(go env GOEXE)"
           fi
           bash scripts/package-resources.sh
-        shell: bash
-        run: |
+      - name: Smoke test native desktop window
           if [[ "$RUNNER_OS" == "Linux" ]]; then
             xvfb-run -a node desktop/test/smoke.cjs
           else
