@@ -1,34 +1,38 @@
-# NiB Desktop v0.0.13 prototype
+# NiB Desktop 2.0 · Phase 1
 
-This is a small Electron window around the existing Go Handler's local Console. It uses the same order editor, Docker checks, forecast jobs, history, and results. The Handler and Docker model containers remain separate processes.
+The Electron app uses the local Go Handler, Atlas declarations, Docker runtime, and diagnostics viewer from NiB v0.0.13. The browser console and command-line tools are still available.
 
-## Run from source
+## Launch from source
 
-Install Node.js, npm, Go 1.22 or newer, and Docker. Initialize the repository's pinned Atlas submodule before building.
+Install Go 1.22 or newer, Node.js/npm, and Docker. Start Docker for reader discovery, inference, and diagnostics.
 
 ```sh
 git submodule update --init --recursive
-cd desktop
-npm ci
-npm run dev
+npm --prefix desktop ci
+npm --prefix desktop run dev
 ```
 
-The desktop preparation step builds the Go Handler for the current computer and copies the existing runtime resources into `desktop/build/`. Opening the app starts the Handler when needed and loads its local Console. Docker is only needed for reader inspection, inference, and diagnostics; the Console remains usable for editing and history when Docker is unavailable.
+The build prepares the Handler and runtime resources under `desktop/build/`. Electron starts the Handler on demand and checks that the running build uses the same local profile and Desktop console version. Closing Electron leaves the Handler and its jobs running.
 
-## Forecast workflow
+An existing NiB Handler may already occupy the default ports 8765–8767. Let its active jobs finish and use the original launcher to stop that Handler before starting this build. Electron keeps orders, settings, and runs in its user data directory. On macOS this is normally `~/Library/Application Support/nib-desktop/`.
 
-1. On **Home**, select **New forecast**. Choose the data source and observation folder in the form. Select an available UTC date and window, choose a compatible model and confirm the region where applicable. The dataset folder is remembered for future forecasts.
-2. Model status appears beside each model and in **Model Hub**. Use **Prepare model** to fetch the configured image and prepare its resources. Use **Import weight** for an external weight if required. The Handler checks the pinned SHA-256 before replacing a cached weight. Docker must be running to prepare or execute a model.
-3. Select **Run forecast**. The Handler validates the selection, freezes the configuration with the run and performs readiness checks. Use **Save as template** to reuse the configuration. **More forecast settings** includes diagnostics, validation and YAML export. Enable comparison to select multiple models for the same input windows.
-4. Open a run under **Forecast Results** and switch between **Map**, **Verification** and **Logs**. If a diagnostic output is missing and saved forecasts exist, use **Configure diagnostics** without rerunning inference.
-5. Use **Settings** to manage dataset folders. **System and troubleshooting** contains image registry options, runtime paths, Handler controls and a link to scheduled forecasts.
+## Run a forecast
 
-The browser Console retains its existing navigation and path entry.
+1. In **Overview**, choose **Set up demo**. Select a local CMA Radar sample folder if prompted. The demo selects a runnable UTC window and the catalogue's NowcastNet model. Demo data is not bundled.
+2. In **Workflows**, **New workflow** starts a custom configuration. Choose the dataset, date, windows, compatible models, and region as applicable. **Advanced settings** contains diagnostics and saved YAML export. Existing YAML orders can be imported from the workflow library.
+3. **Validate draft** checks the order. **Check readiness** checks the local runtime and inputs. Use **Save workflow** to keep the setup for another run. **Review & run** shows the current draft, then submits it to the Handler, which validates and freezes the run configuration.
+4. **Runs** shows execution stages, status, logs and the frozen configuration. **Visualise** opens a saved map. **Verification** opens existing per-run diagnostics. If a run has saved forecasts, use **Configure diagnostics** to generate missing outputs.
+5. **Data Sources** manages saved folders. **Model Hub** displays compatibility and model readiness. **Settings → System and troubleshooting** contains image registry preferences and Handler controls.
 
-## Package locally
+Per-run cancellation, cross-run map comparison, verified live-feed status, and independent verification batches are outside Phase 1.
 
-Run `npm run pack` from `desktop/` for an unpacked app in `desktop/dist/`, or `npm run dist` for the current platform's installer/archive. Build on macOS, Windows, and Linux separately. These commands do not publish a release. On macOS, set `CSC_IDENTITY_AUTO_DISCOVERY=false` for an unsigned prototype build. Signing, notarization, installer acceptance, and native testing on Windows/Linux are still required before distribution.
+## Test and package
 
-The app stores `config.yaml`, `nib-settings.json`, `orders/`, `runs/`, and `artifacts/` in Electron's per-user application data folder. It keeps the selected data folders in their original location. The packaged Handler and resources remain read-only inside the application. Closing the window leaves the Handler running so scheduled tasks and active runs continue. Use **Settings → Handler → Stop Handler** when you want to stop it; the Handler refuses to stop while a job is active.
+```sh
+go test ./...
+go vet ./...
+npm --prefix desktop test
+CSC_IDENTITY_AUTO_DISCOVERY=false npm --prefix desktop run pack
+```
 
-This prototype uses the Handler's default local ports, 8765–8767. If a different NiB installation already owns the Handler session or these ports, the app shows a conflict instead of replacing it. Stop that installation with its own launcher before opening NiB Desktop. The prototype does not install Docker, download model images on launch, or update itself.
+The macOS command builds an unsigned unpacked app under `desktop/dist/`. Build native installers independently on macOS, Windows, and Linux. Signing, notarization, and installation testing are required before distributing builds.
