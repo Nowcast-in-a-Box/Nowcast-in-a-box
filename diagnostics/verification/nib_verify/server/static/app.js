@@ -100,6 +100,15 @@ let metricsReady = null;
 let queryGeneration = 0;
 let selectionGeneration = 0;
 
+const resultParams = new URLSearchParams(location.search);
+const requestedView = resultParams.get("view");
+const desktopView = resultParams.get("embed") === "desktop" &&
+  ["visualization", "metrics"].includes(requestedView) ? requestedView : "";
+const desktopInit = desktopView === "metrics" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/.test(resultParams.get("init") || "")
+  ? resultParams.get("init") : "";
+if (desktopView) document.documentElement.dataset.desktopResult = desktopView;
+if (desktopInit) document.documentElement.dataset.desktopInit = "";
+
 function showView(name) {
   for (const section of $$(".result-view")) {
     section.hidden = section.dataset.view !== name;
@@ -149,7 +158,7 @@ async function loadVisualization() {
     const picker = $("#visualization-picker");
     const select = $("#viz-sample");
     if (picker && select) {
-      const previous = select.value;
+      const previous = desktopView === "visualization" ? resultParams.get("sample") : select.value;
       mount(select, samples.map(sample => h("option", {
         value: sample.sample_id,
         text: [sample.event_id, sample.init_time || sample.sample_id].filter(Boolean).join(" · "),
@@ -1482,8 +1491,8 @@ function queryParams() {
   const params = new URLSearchParams();
   params.set("config", $("#q-config").value);
   params.set("method", $("#q-method").value);
-  const initFrom = utcStamp($("#q-init-from").value);
-  const initTo = utcStamp($("#q-init-to").value);
+  const initFrom = desktopInit || utcStamp($("#q-init-from").value);
+  const initTo = desktopInit || utcStamp($("#q-init-to").value);
   if (initFrom) params.set("init_from", initFrom);
   if (initTo) params.set("init_to", initTo);
   const leadFrom = $("#q-lead-from").value.trim();
@@ -1867,6 +1876,15 @@ function syncMethodChips() {
 
 
 async function boot() {
+  if (desktopView === "visualization") {
+    await loadVisualization();
+    return;
+  }
+  if (desktopView === "metrics") {
+    await Promise.all([loadCatalog(), loadMetrics()]);
+    showView("metrics");
+    return;
+  }
   await Promise.all([loadConfigs(), loadCatalog(), loadMetrics(), loadVisualization()]);
   // renderMembers is the roster editor of the removed New config panel.
   renderMetricGroups();

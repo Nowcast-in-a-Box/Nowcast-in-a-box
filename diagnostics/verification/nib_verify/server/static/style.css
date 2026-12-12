@@ -452,3 +452,9 @@ pre.log {
 }
 .integrity-table .pct:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
 .integrity-table .pct:disabled { color: var(--muted); cursor: default; }
+
+/* Desktop selects one result page and owns the forecast issue-time selector. */
+html[data-desktop-result] .page-head,
+html[data-desktop-result="visualization"] :is(#viz-sample, label[for="viz-sample"], #viz-case-meta),
+html[data-desktop-result="metrics"] :is(#view-visualization, #view-coverage),
+html[data-desktop-init] :is(#init-range-label, #q-init-quick, #btn-init-range, #init-panel) { display: none !important; }

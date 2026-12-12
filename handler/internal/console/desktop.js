@@ -98,6 +98,10 @@ function initDesktopWorkflow() {
       paintDesktopResult();
     });
   }
+  $("desktop-cycle-select").addEventListener("change", event => {
+    const cycle = desktopCycles[Number(event.target.value)];
+    if (cycle) void selectDesktopCycle(cycle, currentPage);
+  });
   $("desktop-result-frame").addEventListener("load", () => {
     if (!resultFrameURL) return;
     resultFrameLoaded = true;
@@ -638,6 +642,69 @@ async function runDesktopForecast() {
   }
 }
 
+let desktopCycles = [];
+let desktopCycle = null;
+let desktopCycleGeneration = 0;
+
+function isDesktopCyclePage(page) {
+  return page === "visualization" || page === "verification";
+}
+
+function resetDesktopCycles() {
+  ++desktopCycleGeneration;
+  desktopCycles = [];
+  desktopCycle = null;
+  $("desktop-cycle-select").replaceChildren();
+  $("desktop-cycle-select").disabled = true;
+  $("desktop-cycle-status").textContent = "Loading available issue times…";
+}
+
+function sameDesktopCycle(a, b) {
+  return a?.run_id === b?.run_id && a?.sample_id === b?.sample_id && a?.init_time === b?.init_time;
+}
+
+async function selectDesktopCycle(cycle, page) {
+  desktopCycle = cycle;
+  const previousView = resultView;
+  const view = page === "verification" ? "metrics" : previousView === "comparison" ? "comparison" : "map";
+  await openRun(cycle.run_id, view);
+}
+
+async function loadDesktopCycles(page) {
+  const generation = ++desktopCycleGeneration;
+  const view = page === "verification" ? "metrics" : "map";
+  const status = $("desktop-cycle-status");
+  const select = $("desktop-cycle-select");
+  try {
+    const cycles = await api("/v1/result-cycles?view=" + view, {signal: AbortSignal.timeout(9000)});
+    if (generation !== desktopCycleGeneration || currentPage !== page) return;
+    desktopCycles = cycles;
+    const preferredRun = location.hash.match(/\/run\/([A-Za-z0-9_-]+)/)?.[1];
+    const chosen = cycles.find(cycle => sameDesktopCycle(cycle, desktopCycle))
+      || cycles.find(cycle => cycle.run_id === preferredRun) || cycles[0];
+    select.replaceChildren(...cycles.map((cycle, index) => {
+      const option = el("option", cycle.init_time.replace("T"," ").replace(/Z$/, "") + " UTC · " + cycle.run_id);
+      option.value = String(index);
+      return option;
+    }));
+    select.disabled = !chosen;
+    if (!chosen) {
+      status.textContent = view === "map" ? "No saved forecast maps are available." :
+        "No saved verification is available. Open Runs and use Configure diagnostics on a run with stored forecasts to generate metrics.";
+      $("run-inspector").hidden = true;
+      return;
+    }
+    select.value = String(cycles.indexOf(chosen));
+    status.textContent = "";
+    if (!sameDesktopCycle(chosen, desktopCycle)) await selectDesktopCycle(chosen, page);
+    else await loadRunDetail(chosen.run_id);
+  } catch (cause) {
+    if (generation === desktopCycleGeneration && currentPage === page) {
+      status.textContent = "Could not load saved issue times. " + cause.message;
+    }
+  }
+}
+
 let comparisonRequest;
 let comparisonRun = "";
 let disposeComparison;
@@ -670,7 +737,7 @@ async function openDesktopComparison(runID) {
     ]);
     if (request.signal.aborted) return;
     status.textContent = "";
-    disposeComparison = mountComparison($("desktop-comparison-map"), products, runID);
+    disposeComparison = mountComparison($("desktop-comparison-map"), products, runID, desktopCycle?.sample_id);
   } catch (cause) {
     if (request.signal.aborted) return;
     status.textContent = "Could not open forecast comparison. " + cause.message;
@@ -738,17 +805,23 @@ function paintDesktopResult() {
     return;
   }
   const report = reportEntry(run);
+  const cycle = isDesktopCyclePage(currentPage) ? desktopCycle : null;
   const diagnosticKind = resultView === "metrics" ? "verification" : "visualization";
   const ready = (run.diagnostics || []).some(item => item?.kind === diagnosticKind && ["succeeded", "partial"].includes(item.status));
-  if (!report || !ready) {
+  if ((!report && !cycle) || !ready) {
     status.textContent = runInFlight ? "This result will appear when processing finishes." :
       resultView === "metrics" ? "No verification is available for this run." : "No map is available for this run.";
     $("desktop-result-diagnostics").hidden = runInFlight || !Object.keys(run.forecasts || {}).length || !run.order;
     return;
   }
-  const plainURL = "/v1/runs/" + encodeURIComponent(run.id) + "/files/" + report.split("/").map(encodeURIComponent).join("/");
-  const embeddedURL = plainURL + "?embed=desktop";
-  $("desktop-result-external").href = plainURL;
+  const plainURL = "/v1/runs/" + encodeURIComponent(run.id) + "/files/" + (report || "diagnostics/report/desktop/index.html").split("/").map(encodeURIComponent).join("/");
+  const params = new URLSearchParams({embed: "desktop", view: resultView === "metrics" ? "metrics" : "visualization"});
+  if (cycle) {
+    params.set("sample", cycle.sample_id);
+    params.set("init", cycle.init_time);
+  }
+  const embeddedURL = plainURL + "?" + params;
+  $("desktop-result-external").href = embeddedURL;
   $("desktop-result-external").hidden = false;
   if (resultFrameURL !== embeddedURL) {
     resultFrameURL = embeddedURL;
@@ -757,13 +830,8 @@ function paintDesktopResult() {
   }
   frame.hidden = false;
   status.textContent = resultFrameLoaded ? "" : "Opening results…";
-  if (resultFrameLoaded) {
-    const requested = resultView === "metrics" ? "metrics" : "visualization";
-    const tab = frame.contentDocument?.querySelector('button[role="tab"][data-view="' + requested + '"]');
-    if (tab && tab.getAttribute("aria-selected") !== "true") tab.click();
-    if (!tab) {
-      frame.hidden = true;
-      status.textContent = "Could not show this result here. Use Open in separate window to retry.";
-    }
+  if (resultFrameLoaded && frame.contentDocument?.documentElement.dataset.desktopResult !== params.get("view")) {
+    frame.hidden = true;
+    status.textContent = "The result viewer did not load. Open it in a separate window to see the error.";
   }
 }

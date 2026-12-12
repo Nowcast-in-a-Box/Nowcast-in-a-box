@@ -66,6 +66,7 @@ func (s *Server) runtimeRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /v1/jobs/{id}/log", s.authorize(s.handleJobLog))
 	mux.HandleFunc("GET /v1/runs", s.authorize(s.handleRuns))
 	mux.HandleFunc("GET /v1/runs/{id}", s.authorize(s.handleRun))
+	mux.HandleFunc("GET /v1/result-cycles", s.authorize(s.handleResultCycles))
 	mux.HandleFunc("GET /v1/map-products", s.authorize(s.handleMapProducts))
 	mux.HandleFunc("GET /v1/runs/{id}/map-data/{file...}", s.handleMapProductFile)
 	mux.HandleFunc("GET /v1/runs/{id}/files/{file...}", s.handleDiagnosticsPage)

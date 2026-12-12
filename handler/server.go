@@ -115,6 +115,14 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /console/fonts/{name}", console.ServeFont)
 	mux.HandleFunc("GET /console/logo.svg", console.ServeLogo)
 	mux.HandleFunc("GET /console/desktop.js", console.ServeDesktopScript)
+	mux.HandleFunc("GET /console/diagnostics-app.js", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+		http.ServeFile(w, r, s.diagnosticAsset("app.js"))
+	})
+	mux.HandleFunc("GET /console/diagnostics-style.css", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/css; charset=utf-8")
+		http.ServeFile(w, r, s.diagnosticAsset("style.css"))
+	})
 	mux.HandleFunc("GET /console/map-module.js", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -227,7 +235,7 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 		InstanceID: s.instanceID, StartedAt: s.startedAt, HandlerState: state, ActiveJobs: active,
 		Service:    "nib-handler",
 		Version:    Version,
-		DesktopUI:  "2.0-phase1.2",
+		DesktopUI:  "2.0-phase1.3",
 		Host:       cfg.Handler.Host,
 		Port:       strconv.Itoa(cfg.Handler.Port),
 		ConfigFile: source,

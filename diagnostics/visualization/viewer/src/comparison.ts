@@ -54,7 +54,7 @@ const markup = `
 const utc = (time: string) => new Date(time).toISOString().replace('T',' ').replace('.000Z',' UTC').replace('Z',' UTC');
 const runLabel = (product: MapProduct) => [product.model, product.sample, product.run_id].filter(Boolean).join(' · ');
 
-export function mountComparison(host: HTMLElement, products: MapProduct[], runID: string) {
+export function mountComparison(host: HTMLElement, products: MapProduct[], runID: string, sampleID?: string) {
   const shadow = host.shadowRoot ?? host.attachShadow({mode: 'open'});
   const style = document.createElement('style');
   style.textContent = olCss + '\n' + comparisonCss;
@@ -83,7 +83,8 @@ export function mountComparison(host: HTMLElement, products: MapProduct[], runID
   let pending = false;
 
   primary.replaceChildren(...options(products));
-  primary.value = products.find(product => product.run_id === runID)?.forecast ?? products[0]?.forecast ?? '';
+  primary.value = products.find(product => product.run_id === runID && product.sample === sampleID)?.forecast
+    ?? products.find(product => product.run_id === runID)?.forecast ?? products[0]?.forecast ?? '';
   const selected = () => products.find(product => product.forecast === primary.value);
   const referenceProduct = () => products.find(product => product.forecast === reference.value);
   const resetMaps = () => {

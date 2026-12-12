@@ -40,6 +40,11 @@ func (s *Server) handleDiagnosticsPage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusServiceUnavailable)
 		return
 	}
+	if r.URL.Query().Get("embed") == "desktop" && desktopReportPath(r.URL.Path) &&
+		(r.URL.Query().Get("view") == "visualization" || r.URL.Query().Get("view") == "metrics") {
+		s.serveDesktopDiagnostic(w, r)
+		return
+	}
 	s.diagnosticsProxy().ServeHTTP(w, r)
 }
 
@@ -62,11 +67,8 @@ func allowDesktopReportFrame(response *http.Response) error {
 	if response.Request == nil {
 		return nil
 	}
-	path := strings.Split(strings.TrimPrefix(response.Request.URL.Path, "/"), "/")
 	if response.StatusCode != http.StatusOK || response.Request.URL.Query().Get("embed") != "desktop" ||
-		len(path) != 8 || path[0] != "v1" || path[1] != "runs" || !idPattern.MatchString(path[2]) ||
-		path[3] != "files" || path[4] != "diagnostics" || path[5] != "report" ||
-		!idPattern.MatchString(path[6]) || path[7] != "index.html" ||
+		!desktopReportPath(response.Request.URL.Path) ||
 		!strings.HasPrefix(response.Header.Get("Content-Type"), "text/html") {
 		return nil
 	}
@@ -84,6 +86,30 @@ func allowDesktopReportFrame(response *http.Response) error {
 	// An additional policy limits parent origins even if an older viewer omits a CSP.
 	response.Header.Add("Content-Security-Policy", "frame-ancestors 'self'")
 	return nil
+}
+
+func desktopReportPath(value string) bool {
+	path := strings.Split(strings.TrimPrefix(value, "/"), "/")
+	return len(path) == 8 && path[0] == "v1" && path[1] == "runs" && idPattern.MatchString(path[2]) &&
+		path[3] == "files" && path[4] == "diagnostics" && path[5] == "report" &&
+		idPattern.MatchString(path[6]) && path[7] == "index.html"
+}
+
+func (s *Server) diagnosticAsset(name string) string {
+	return filepath.Join(s.currentConfig().Paths.Resources, "diagnostics", "verification", "nib_verify", "server", "static", name)
+}
+
+func (s *Server) serveDesktopDiagnostic(w http.ResponseWriter, _ *http.Request) {
+	data, err := os.ReadFile(s.diagnosticAsset("index.html"))
+	if err != nil {
+		http.Error(w, "Desktop diagnostics files are unavailable.", http.StatusServiceUnavailable)
+		return
+	}
+	page := strings.Replace(string(data), "/static/app.js", "/console/diagnostics-app.js", 1)
+	page = strings.Replace(page, "/static/style.css", "/console/diagnostics-style.css", 1)
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; worker-src 'self' blob:; base-uri 'none'; frame-ancestors 'self'")
+	_, _ = w.Write([]byte(page))
 }
 
 func (s *Server) diagnosticsViewerAlive() bool {

@@ -632,6 +632,18 @@
   .desktop-result-toolbar button[aria-pressed="true"] { background: var(--blue); color: white; }
   #desktop-result-frame { width: 100%; min-height: 570px; height: 72vh; border: 1px solid var(--line); border-radius: 12px; background: white; }
   body:not([data-page="visualization"]) [data-result-view="comparison"] { display: none; }
+  body[data-desktop]:is([data-page="visualization"], [data-page="verification"]) #runs > :not(#run-inspector),
+  body[data-desktop]:is([data-page="visualization"], [data-page="verification"]) #run-inspector > :is(#desktop-back-results, #run-title),
+  body[data-desktop][data-page="visualization"] [data-result-view]:is([data-result-view="metrics"], [data-result-view="logs"]),
+  body[data-desktop][data-page="verification"] [data-result-view],
+  body[data-desktop][data-page="history"] #desktop-cycle-controls { display: none !important; }
+  body[data-desktop]:is([data-page="visualization"], [data-page="verification"]) #run-inspector { margin: 0; padding: 0; border: 0; }
+  #desktop-cycle-controls { display: flex; gap: 8px 12px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+  body[data-desktop]:is([data-page="visualization"], [data-page="verification"]) #desktop-cycle-workspace { display: block; padding-block: 16px; }
+  body[data-desktop]:is([data-page="visualization"], [data-page="verification"]) #runs:not(:has(#run-inspector:not([hidden]))) { display: none; }
+  #desktop-cycle-controls:last-child { margin-bottom: 0; }
+  #desktop-cycle-select { min-width: 12rem; max-width: 100%; min-height: 38px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 7px; background-color: var(--surface); color: var(--ink); font: inherit; }
+  #desktop-cycle-status:empty { display: none; }
   #desktop-comparison-status:empty { display: none; }
   #desktop-result-log { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 48vh; overflow-y: auto; }
   #system-settings > :not(summary) { margin-top: 12px; }
@@ -1037,6 +1049,13 @@
         <div id="triggers-empty" hidden></div>
       </section>
 
+      <section class="panel" id="desktop-cycle-workspace" hidden aria-label="Forecast cycles">
+        <div id="desktop-cycle-controls">
+          <label for="desktop-cycle-select">Forecast issue time (UTC)</label>
+          <select id="desktop-cycle-select" disabled></select>
+        </div>
+        <p class="muted" id="desktop-cycle-status" role="status"></p>
+      </section>
       <section class="panel" id="runs" aria-label="Recent runs">
         <div class="section-heading">
           <h2 id="runs-heading">Recent runs</h2>
@@ -2298,7 +2317,7 @@ async function openRun(id, view) {
   $("run-diagnostics-submit").disabled = $("repeat-inference").disabled = true;
   $("run-detail-error").replaceChildren();
   await loadRunDetail(id);
-  if (id === selectedRunId && isRunPage(currentPage)) $("run-title").focus();
+  if (id === selectedRunId && isRunPage(currentPage) && !(desktopMode && isDesktopCyclePage(currentPage))) $("run-title").focus();
 }
 function runFlag(label, value) {
   const state = String(value || "not requested");
@@ -3040,9 +3059,13 @@ async function refresh() {
       if (["settings", "data"].includes(page) && !settingsCache) tasks.push(loadSettings());
       if ((isRunPage(page) || page === "models" || (desktopMode && page === "dashboard")) && !orderOptions) tasks.push(loadOrderOptions());
       if (isRunPage(page)) {
-        tasks.push(loadOrders());
-        if (!desktopMode || page !== "orders") tasks.push(loadRuns());
-        if (selectedRunId) tasks.push(loadRunDetail(selectedRunId));
+        if (desktopMode && isDesktopCyclePage(page)) {
+          tasks.push(loadDesktopCycles(page));
+        } else {
+          tasks.push(loadOrders());
+          if (!desktopMode || page !== "orders") tasks.push(loadRuns());
+          if (selectedRunId) tasks.push(loadRunDetail(selectedRunId));
+        }
         if (!desktopMode && openLogId) tasks.push(loadRunLog(openLogId));
       }
       if (page === "triggers") tasks.push(loadOrders(),loadTriggers());
@@ -3105,16 +3128,20 @@ function route() {
   help.hidden = !guidance[nextPage];
   help.textContent = guidance[nextPage] || "";
   $("runs-heading").textContent = guidance[nextPage] ? "Select a run" : "Recent runs";
-  landing = location.hash.includes("/") ? location.hash : "";
+  landing = location.hash.includes("/") && !(desktopMode && isDesktopCyclePage(nextPage)) ? location.hash : "";
   selectedRunId = null;
   $("run-inspector").hidden = true;
   if (desktopMode) {
+    resetDesktopCycles();
     clearDesktopResult();
     delete document.body.dataset.runDetail;
   }
   document.body.dataset.page = currentPage; $("page-title").textContent = names[currentPage]; document.title = names[currentPage] + (desktopMode ? " | NiB Desktop" : " | NiB local console");
   for (const link of document.querySelectorAll("nav a")) { const active = link.hash.split("/")[0] === "#" + currentPage; link.classList.toggle("nav-item--active", active); if (active) link.setAttribute("aria-current","page"); else link.removeAttribute("aria-current"); }
-  if (desktopMode) routeDesktopWorkspace();
+  if (desktopMode) {
+    routeDesktopWorkspace();
+    $("desktop-cycle-workspace").hidden = !isDesktopCyclePage(currentPage);
+  }
   window.scrollTo(0,0); $("page-title").focus({preventScroll:true}); refresh();
   if (nextPage === "orders" && resumeOrderEditor) {
     resumeOrderEditor = false;
