@@ -26,6 +26,16 @@ An existing NiB Handler may already occupy the default ports 8765–8767. Let it
 
 Per-run cancellation, cross-run map comparison, verified live-feed status, and independent verification batches are outside Phase 1.
 
+## Compare forecast maps
+
+Open a run in **Visualise**, then choose **Forecast Comparison**. Select the primary forecast and a reference forecast from any saved run, or select **Matching observations** to use the observations stored with the primary forecast.
+
+- **Side by side** shows two maps with linked pan and zoom.
+- **Observations** places the forecast and its matching observations on a single map with a movable swipe divider.
+- **Blend** overlays the reference on the forecast. Adjust **Reference opacity** to control how much of the reference you see.
+
+The time slider uses the primary forecast's valid times in UTC. The viewer shows the issue time and lead of each forecast independently. A missing reference frame is reported at the selected time. The maps require overlapping coverage and matching variables, units, and color scales. To make older stored forecasts available for comparison, generate visualization in the run's diagnostics.
+
 ## Test and package
 
 ```sh

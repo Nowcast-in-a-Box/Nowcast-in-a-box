@@ -34,3 +34,5 @@ export function mountVisualization(host: HTMLElement, bundleUrl: string): () => 
     shadow.replaceChildren();
   };
 }
+
+export {mountComparison} from "./comparison";

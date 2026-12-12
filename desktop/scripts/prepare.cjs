@@ -20,5 +20,12 @@ for (const folder of ['adapters', 'diagnostics', 'interfaces', 'utils']) {
 for (const folder of ['runtime', 'catalog', 'contracts']) {
   fs.cpSync(path.join(repo, 'atlas', folder), path.join(resources, 'atlas', folder), { recursive: true, filter: include });
 }
+const viewer = path.join(repo, 'diagnostics', 'visualization', 'viewer');
+const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+if (!fs.existsSync(path.join(viewer, 'node_modules', 'vite', 'package.json'))) {
+  execFileSync(npm, ['ci', '--no-audit', '--no-fund'], { cwd: viewer, stdio: 'inherit', shell: process.platform === 'win32' });
+}
+execFileSync(npm, ['run', 'build:embed'], { cwd: viewer, stdio: 'inherit', shell: process.platform === 'win32' });
+fs.copyFileSync(path.join(viewer, 'dist-embed', 'visualization.js'), path.join(resources, 'desktop-map.js'));
 fs.copyFileSync(path.join(repo, 'config.yaml'), path.join(build, 'config.yaml'));
 console.log(`Prepared ${version} desktop resources for ${process.platform}/${process.arch}`);

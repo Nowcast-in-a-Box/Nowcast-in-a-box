@@ -638,7 +638,48 @@ async function runDesktopForecast() {
   }
 }
 
+let comparisonRequest;
+let comparisonRun = "";
+let disposeComparison;
+
+function closeDesktopComparison() {
+  comparisonRequest?.abort();
+  comparisonRequest = undefined;
+  disposeComparison?.();
+  disposeComparison = undefined;
+  comparisonRun = "";
+  $("desktop-comparison").hidden = true;
+}
+
+async function openDesktopComparison(runID) {
+  if (comparisonRun === runID) return;
+  closeDesktopComparison();
+  comparisonRun = runID;
+  $("desktop-comparison").hidden = false;
+  const status = $("desktop-comparison-status");
+  const retry = $("desktop-comparison-retry");
+  retry.hidden = true;
+  retry.onclick = () => { comparisonRun = ""; void openDesktopComparison(runID); };
+  status.textContent = "Loading saved products…";
+  const request = new AbortController();
+  comparisonRequest = request;
+  try {
+    const [{ mountComparison }, products] = await Promise.all([
+      import("/console/map-module.js"),
+      api("/v1/map-products?basemap_run=" + encodeURIComponent(runID), { signal: request.signal })
+    ]);
+    if (request.signal.aborted) return;
+    status.textContent = "";
+    disposeComparison = mountComparison($("desktop-comparison-map"), products, runID);
+  } catch (cause) {
+    if (request.signal.aborted) return;
+    status.textContent = "Could not open forecast comparison. " + cause.message;
+    retry.hidden = false;
+  }
+}
+
 function clearDesktopResult(view) {
+  closeDesktopComparison();
   foregroundRun = null;
   resultView = view || "map";
   resultFrameLoaded = false;
@@ -680,6 +721,12 @@ function paintDesktopResult() {
   $("desktop-result-log").hidden = resultView !== "logs";
   $("desktop-result-external").hidden = $("desktop-result-diagnostics").hidden = true;
   frame.hidden = true;
+  if (resultView === "comparison") {
+    status.textContent = "";
+    void openDesktopComparison(run.id);
+    return;
+  }
+  if (comparisonRun) closeDesktopComparison();
   if (resultView === "logs") {
     status.textContent = "";
     const signature = [run.id, run.status, run.job?.stage, run.job?.updated_at, run.operation?.status, run.operation?.id].join("/");

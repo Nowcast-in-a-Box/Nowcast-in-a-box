@@ -75,7 +75,7 @@ test('allows only local Handler and result viewer URLs', () => {
 test('refuses an older Desktop console even when Handler version and profile match', async () => {
   await assert.rejects(ensureHandler({
     url: 'http://127.0.0.1:8765/', configPath: '/state/config.yaml', expectedVersion: 'v0.0.13',
-    expectedDesktopUI: '2.0-phase1.1',
+    expectedDesktopUI: '2.0-phase1.2',
     runStatus: async () => true,
     spawnStart: () => assert.fail('must not replace the running Handler'),
     fetchStatus: async () => ({ service: 'nib-handler', version: 'v0.0.13', handler_state: 'running', config_file: '/state/config.yaml' })

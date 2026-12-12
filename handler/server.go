@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"path/filepath"
 	"strconv"
 	"sync"
 	"time"
@@ -114,6 +115,11 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /console/fonts/{name}", console.ServeFont)
 	mux.HandleFunc("GET /console/logo.svg", console.ServeLogo)
 	mux.HandleFunc("GET /console/desktop.js", console.ServeDesktopScript)
+	mux.HandleFunc("GET /console/map-module.js", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		http.ServeFile(w, r, filepath.Join(s.currentConfig().Paths.Resources, "desktop-map.js"))
+	})
 	mux.HandleFunc("GET /health", s.handleHealth)
 	mux.HandleFunc("GET /v1/identity", s.handleIdentity)
 	mux.HandleFunc("GET /v1/status", s.handleStatus)
@@ -221,7 +227,7 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 		InstanceID: s.instanceID, StartedAt: s.startedAt, HandlerState: state, ActiveJobs: active,
 		Service:    "nib-handler",
 		Version:    Version,
-		DesktopUI:  "2.0-phase1.1",
+		DesktopUI:  "2.0-phase1.2",
 		Host:       cfg.Handler.Host,
 		Port:       strconv.Itoa(cfg.Handler.Port),
 		ConfigFile: source,
