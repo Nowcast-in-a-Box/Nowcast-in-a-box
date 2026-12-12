@@ -119,7 +119,7 @@ async function launch() {
       url: prepared.url,
       configPath: prepared.configPath,
       expectedVersion: version,
-      expectedDesktopUI: "2.0-phase1",
+      expectedDesktopUI: "2.0-phase1.1",
       runStatus: () => runStatus(binary, prepared.configPath),
       spawnStart: () => new Promise((resolve, reject) => {
         const child = spawn(binary, ['start', '-config', prepared.configPath], {

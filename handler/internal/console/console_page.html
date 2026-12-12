@@ -106,7 +106,8 @@
   .trigger-dialog .trigger-form .field { max-width:none; }
   .panel + .panel { margin-top: 18px; }
   .panel.editor-dialog { margin: auto; }
-  body:has(dialog[open]) { overflow: hidden; }
+  /* The Desktop workflow editor is an inline dialog and scrolls with the page. */
+  body:has(dialog:modal) { overflow: hidden; }
   .section-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
   .heading-note { font-size: 12px; color: var(--muted); }
   #editor-revision, #editor-title, #run-title { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }

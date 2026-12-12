@@ -221,7 +221,7 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 		InstanceID: s.instanceID, StartedAt: s.startedAt, HandlerState: state, ActiveJobs: active,
 		Service:    "nib-handler",
 		Version:    Version,
-		DesktopUI:  "2.0-phase1",
+		DesktopUI:  "2.0-phase1.1",
 		Host:       cfg.Handler.Host,
 		Port:       strconv.Itoa(cfg.Handler.Port),
 		ConfigFile: source,
