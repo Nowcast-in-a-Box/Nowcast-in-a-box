@@ -98,6 +98,8 @@ function initDesktopWorkflow() {
       paintDesktopResult();
     });
   }
+  $("desktop-calculate-metrics").addEventListener("click", calculateDesktopMetrics);
+  $("desktop-metric-parameters").addEventListener("submit", event => event.preventDefault());
   $("desktop-cycle-select").addEventListener("change", event => {
     const cycle = desktopCycles[Number(event.target.value)];
     if (cycle) void selectDesktopCycle(cycle, currentPage);
@@ -657,6 +659,7 @@ function resetDesktopCycles() {
   $("desktop-cycle-select").replaceChildren();
   $("desktop-cycle-select").disabled = true;
   $("desktop-cycle-status").textContent = "Loading available issue times…";
+  $("desktop-metric-controls").hidden = true;
 }
 
 function sameDesktopCycle(a, b) {
@@ -665,6 +668,7 @@ function sameDesktopCycle(a, b) {
 
 async function selectDesktopCycle(cycle, page) {
   desktopCycle = cycle;
+  $("desktop-metric-controls").hidden = true;
   const previousView = resultView;
   const view = page === "verification" ? "metrics" : previousView === "comparison" ? "comparison" : "map";
   await openRun(cycle.run_id, view);
@@ -676,14 +680,15 @@ async function loadDesktopCycles(page) {
   const status = $("desktop-cycle-status");
   const select = $("desktop-cycle-select");
   try {
-    const cycles = await api("/v1/result-cycles?view=" + view, {signal: AbortSignal.timeout(9000)});
+    const cycles = await api("/v1/result-cycles?view=" + view + (view === "metrics" ? "&include_pending=1" : ""), {signal: AbortSignal.timeout(9000)});
     if (generation !== desktopCycleGeneration || currentPage !== page) return;
     desktopCycles = cycles;
     const preferredRun = location.hash.match(/\/run\/([A-Za-z0-9_-]+)/)?.[1];
     const chosen = cycles.find(cycle => sameDesktopCycle(cycle, desktopCycle))
-      || cycles.find(cycle => cycle.run_id === preferredRun) || cycles[0];
+      || cycles.find(cycle => cycle.run_id === preferredRun)
+      || (view === "metrics" ? cycles.find(cycle => cycle.has_metrics) : null) || cycles[0];
     select.replaceChildren(...cycles.map((cycle, index) => {
-      const option = el("option", cycle.init_time.replace("T"," ").replace(/Z$/, "") + " UTC · " + cycle.run_id);
+      const option = el("option", cycle.init_time.replace("T"," ").replace(/Z$/, "") + " UTC · " + cycle.run_id + (view === "metrics" && !cycle.has_metrics ? " · Not calculated" : ""));
       option.value = String(index);
       return option;
     }));
@@ -697,10 +702,82 @@ async function loadDesktopCycles(page) {
     select.value = String(cycles.indexOf(chosen));
     status.textContent = "";
     if (!sameDesktopCycle(chosen, desktopCycle)) await selectDesktopCycle(chosen, page);
-    else await loadRunDetail(chosen.run_id);
+    else {
+      desktopCycle = chosen;
+      await loadRunDetail(chosen.run_id);
+    }
   } catch (cause) {
     if (generation === desktopCycleGeneration && currentPage === page) {
       status.textContent = "Could not load saved issue times. " + cause.message;
+    }
+  }
+}
+
+const desktopMetricJobs = new Map();
+let desktopMetricParametersRun = "";
+
+function paintDesktopMetricControls(run) {
+  const controls = $("desktop-metric-controls");
+  controls.hidden = currentPage !== "verification";
+  if (controls.hidden) return;
+  const button = $("desktop-calculate-metrics");
+  const status = $("desktop-metric-status");
+  const methods = orderOptions?.methods || [];
+  const data = orderOptions?.data.find(item => item.id === run.order?.data_id);
+  const models = Object.keys(run.forecasts || {});
+  const previous = desktopMetricJobs.get(run.id);
+  const operation = (run.operations || []).find(item => item.id === previous?.id);
+  const busy = previous?.submitting || (previous?.id && !operation) || runInFlight;
+  const count = methods.length ? " " + methods.length : "";
+  button.textContent = busy ? "Calculating metrics…" : "Calculate all" + count + " metrics";
+  button.disabled = Boolean(busy || !data || !models.length || !methods.length);
+  if (data && desktopMetricParametersRun !== run.id) {
+    desktopMetricParametersRun = run.id;
+    const current = run.order.verification;
+    const {level_min: min, level_max: max, unit} = data.verification;
+    $("desktop-metric-parameters").replaceChildren(
+      tokenField({id: "desktop-metric-levels", title: "Thresholds (" + unit + ")",
+        values: current?.levels?.length ? current.levels : defaultLevels(data),
+        min, max, integers: false, hint: "Used for categorical metrics and FSS."}),
+      tokenField({id: "desktop-metric-windows", title: "FSS half-window sizes (cells)",
+        values: current?.half_windows?.length ? current.half_windows : [0, 2],
+        min: 0, max: 16, integers: true, hint: "Used for Fractions Skill Score."})
+    );
+  }
+  $("desktop-metric-settings").hidden = !data;
+  status.textContent = previous?.error || operation?.error ||
+    (busy ? "NiB is verifying the saved forecasts for this run." :
+      !data || !models.length ? "Calculation requires saved forecasts and a supported frozen order." :
+      operation?.status === "succeeded" ? "Verification finished." :
+      "Calculate the full NiB metric set from saved forecasts and observations. For a batch run, this calculates metrics for every saved cycle in that run.");
+  if (operation && !busy && !previous?.refreshed) {
+    previous.refreshed = true;
+    if (["succeeded", "partial"].includes(operation.status)) setTimeout(refresh, 0);
+  }
+}
+
+async function calculateDesktopMetrics() {
+  const run = foregroundRun;
+  const button = $("desktop-calculate-metrics");
+  if (!run || currentPage !== "verification" || button.disabled) return;
+  const job = {submitting: true};
+  desktopMetricJobs.set(run.id, job);
+  try {
+    const levels = numberList("desktop-metric-levels", false);
+    const halfWindows = numberList("desktop-metric-windows", true);
+    if (!levels?.length || !halfWindows?.length) throw new Error("Choose at least one threshold and one FSS half-window size.");
+    paintDesktopMetricControls(run);
+    const operation = await api("/v1/runs/" + encodeURIComponent(run.id) + "/diagnostics", jsonRequest("POST", {
+      verification: {models: Object.keys(run.forecasts), methods: orderOptions.methods, levels, half_windows: halfWindows}
+    }));
+    job.id = operation.id;
+  } catch (error) {
+    job.error = error.message;
+  } finally {
+    job.submitting = false;
+    if (selectedRunId === run.id && currentPage === "verification") {
+      paintDesktopMetricControls(run);
+      void loadRunDetail(run.id);
     }
   }
 }
@@ -780,6 +857,7 @@ function paintDesktopResult() {
   const run = foregroundRun;
   if (!run || run.id !== selectedRunId) return;
   $("desktop-run-result").hidden = false;
+  paintDesktopMetricControls(run);
   for (const button of $("desktop-run-result").querySelectorAll("[data-result-view]")) {
     button.setAttribute("aria-pressed", String(resultView === button.dataset.resultView));
   }
@@ -807,11 +885,11 @@ function paintDesktopResult() {
   const report = reportEntry(run);
   const cycle = isDesktopCyclePage(currentPage) ? desktopCycle : null;
   const diagnosticKind = resultView === "metrics" ? "verification" : "visualization";
-  const ready = (run.diagnostics || []).some(item => item?.kind === diagnosticKind && ["succeeded", "partial"].includes(item.status));
+  const ready = (resultView !== "metrics" || !cycle || cycle.has_metrics) && (run.diagnostics || []).some(item => item?.kind === diagnosticKind && ["succeeded", "partial"].includes(item.status));
   if ((!report && !cycle) || !ready) {
     status.textContent = runInFlight ? "This result will appear when processing finishes." :
-      resultView === "metrics" ? "No verification is available for this run." : "No map is available for this run.";
-    $("desktop-result-diagnostics").hidden = runInFlight || !Object.keys(run.forecasts || {}).length || !run.order;
+      resultView === "metrics" ? "Metrics have not been calculated for this issue time." : "No map is available for this run.";
+    $("desktop-result-diagnostics").hidden = currentPage === "verification" || runInFlight || !Object.keys(run.forecasts || {}).length || !run.order;
     return;
   }
   const plainURL = "/v1/runs/" + encodeURIComponent(run.id) + "/files/" + (report || "diagnostics/report/desktop/index.html").split("/").map(encodeURIComponent).join("/");

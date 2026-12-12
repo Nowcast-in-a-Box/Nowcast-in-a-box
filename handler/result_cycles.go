@@ -11,9 +11,10 @@ import (
 )
 
 type resultCycle struct {
-	RunID    string    `json:"run_id"`
-	SampleID string    `json:"sample_id"`
-	InitTime time.Time `json:"init_time"`
+	RunID      string    `json:"run_id"`
+	SampleID   string    `json:"sample_id"`
+	InitTime   time.Time `json:"init_time"`
+	HasMetrics bool      `json:"has_metrics,omitempty"`
 }
 
 type savedSample struct {
@@ -61,7 +62,7 @@ func verificationSamples(root string, paths []string) []savedSample {
 	return nil
 }
 
-func resultCycles(runs, view string) ([]resultCycle, error) {
+func resultCycles(runs, view string, includePending bool) ([]resultCycle, error) {
 	result := []resultCycle{}
 	entries, err := os.ReadDir(runs)
 	if os.IsNotExist(err) {
@@ -77,10 +78,12 @@ func resultCycles(runs, view string) ([]resultCycle, error) {
 		}
 		root := filepath.Join(runs, id)
 		var manifest struct {
-			ID, Schema  string
-			Sample      savedSample
-			Samples     []savedSample
-			Diagnostics []struct{ Kind, Status, Path string }
+			ID, Schema   string
+			Sample       savedSample
+			Samples      []savedSample
+			Diagnostics  []struct{ Kind, Status, Path string }
+			Forecasts    map[string]json.RawMessage
+			Observations struct{ Target json.RawMessage }
 		}
 		if !readResultJSON(filepath.Join(root, "manifest.json"), &manifest) || manifest.ID != id ||
 			(manifest.Schema != "nib.run.v1" && manifest.Schema != "nib.run.v2") {
@@ -90,6 +93,7 @@ func resultCycles(runs, view string) ([]resultCycle, error) {
 		if len(samples) == 0 {
 			samples = []savedSample{manifest.Sample}
 		}
+		verifiedIDs := make(map[string]bool)
 		if view == "metrics" {
 			var paths []string
 			for i := len(manifest.Diagnostics) - 1; i >= 0; i-- {
@@ -98,10 +102,15 @@ func resultCycles(runs, view string) ([]resultCycle, error) {
 					paths = append(paths, attempt.Path)
 				}
 			}
-			if verified := verificationSamples(root, paths); len(verified) > 0 {
-				samples = verified
+			verified := verificationSamples(root, paths)
+			for _, sample := range verified {
+				verifiedIDs[sample.ID] = true
+			}
+			if includePending && len(manifest.Forecasts) > 0 && len(manifest.Observations.Target) > 0 &&
+				string(manifest.Observations.Target) != "null" {
+				samples = append(verified, samples...)
 			} else {
-				continue
+				samples = verified
 			}
 		} else {
 			available := make(map[string]bool)
@@ -121,7 +130,7 @@ func resultCycles(runs, view string) ([]resultCycle, error) {
 			init := sample.Init.UTC()
 			if sample.ID != "" && !init.IsZero() && !seen[init] {
 				seen[init] = true
-				result = append(result, resultCycle{id, sample.ID, init})
+				result = append(result, resultCycle{id, sample.ID, init, verifiedIDs[sample.ID]})
 			}
 		}
 	}
@@ -149,7 +158,7 @@ func (s *Server) handleResultCycles(w http.ResponseWriter, r *http.Request) {
 		runtimeError(w, http.StatusInternalServerError, err)
 		return
 	}
-	cycles, err := resultCycles(runs, view)
+	cycles, err := resultCycles(runs, view, r.URL.Query().Get("include_pending") == "1")
 	if err != nil {
 		runtimeError(w, http.StatusInternalServerError, err)
 		return

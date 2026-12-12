@@ -643,7 +643,10 @@
   body[data-desktop]:is([data-page="visualization"], [data-page="verification"]) #runs:not(:has(#run-inspector:not([hidden]))) { display: none; }
   #desktop-cycle-controls:last-child { margin-bottom: 0; }
   #desktop-cycle-select { min-width: 12rem; max-width: 100%; min-height: 38px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 7px; background-color: var(--surface); color: var(--ink); font: inherit; }
-  #desktop-cycle-status:empty { display: none; }
+  #desktop-cycle-status:empty, #desktop-metric-status:empty { display: none; }
+  #desktop-metric-controls { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+  #desktop-metric-settings[open], #desktop-metric-status { flex-basis: 100%; }
+  #desktop-metric-parameters { margin-top: 10px; }
   #desktop-comparison-status:empty { display: none; }
   #desktop-result-log { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 48vh; overflow-y: auto; }
   #system-settings > :not(summary) { margin-top: 12px; }
@@ -1055,6 +1058,14 @@
           <select id="desktop-cycle-select" disabled></select>
         </div>
         <p class="muted" id="desktop-cycle-status" role="status"></p>
+        <div id="desktop-metric-controls" hidden>
+          <button class="primary" id="desktop-calculate-metrics" type="button" disabled>Calculate all metrics</button>
+          <details id="desktop-metric-settings">
+            <summary>Calculation settings</summary>
+            <form id="desktop-metric-parameters" class="parameter-grid"></form>
+          </details>
+          <p class="muted" id="desktop-metric-status" role="status"></p>
+        </div>
       </section>
       <section class="panel" id="runs" aria-label="Recent runs">
         <div class="section-heading">

@@ -458,3 +458,10 @@ html[data-desktop-result] .page-head,
 html[data-desktop-result="visualization"] :is(#viz-sample, label[for="viz-sample"], #viz-case-meta),
 html[data-desktop-result="metrics"] :is(#view-visualization, #view-coverage),
 html[data-desktop-init] :is(#init-range-label, #q-init-quick, #btn-init-range, #init-panel) { display: none !important; }
+
+html[data-desktop-result="metrics"] #q-methods .chip:disabled {
+  color: #66768a;
+  background: #f3f6fa;
+  border-color: #e2e8f0;
+  cursor: default;
+}

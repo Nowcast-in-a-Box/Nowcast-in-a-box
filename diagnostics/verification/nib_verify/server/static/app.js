@@ -1857,8 +1857,11 @@ function syncMethodChips() {
     field.style.display = "none";
   }
   const available = ((state.selected || {}).metrics_available) || [];
+  const catalog = desktopView === "metrics" && state.metrics?.metrics?.length
+    ? state.metrics.metrics : available;
+  const calculated = new Set(available.map(metric => metric.method));
   let rows = FAMILY_ROWS
-    .map(family => ({ family, items: available.filter(m => m.family === family) }))
+    .map(family => ({ family, items: catalog.filter(m => m.family === family) }))
     .filter(row => row.items.length);
   if (!rows.length && select.options.length) {
     rows = [{ family: "metrics", items: Array.from(select.options).map(o => ({ method: o.value, label: o.textContent })) }];
@@ -1867,7 +1870,10 @@ function syncMethodChips() {
   mount(host, rows.map(row => h("div", { class: "field", style: "margin-bottom:9px" },
     h("label", { text: familyLabel(row.family) }),
     h("div", { class: "chips" }, row.items.map(m => h("button", {
-      class: "chip", type: "button", text: m.method.toUpperCase(), title: m.label || m.method,
+      class: "chip", type: "button", text: m.method === "ts" ? "CSI" : m.method.toUpperCase(),
+      title: (m.label || m.method) + (calculated.has(m.method) ? "" : " · Not calculated"),
+      disabled: desktopView === "metrics" && !calculated.has(m.method),
+      "aria-pressed": String(m.method === select.value),
       style: m.method === select.value ? on : "",
       onclick: () => { select.value = m.method;
         select.dispatchEvent(new Event("change")); syncMethodChips(); },

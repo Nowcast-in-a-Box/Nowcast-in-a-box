@@ -38,7 +38,7 @@ The time slider uses the primary forecast's valid times in UTC. The viewer shows
 
 ## View verification
 
-**Verification** opens the latest issue time with stored verification. Choose another issue time to filter the metric chart and table to that cycle. Use **Runs → Configure diagnostics** to generate metrics for a forecast that has saved fields and observations.
+**Verification** opens the latest issue time with stored verification. Choose another issue time to filter the metric chart and table to that cycle. Choose **Calculate all 11 metrics** to verify the saved forecasts and observations for that run, including all stored cycles in a batch. **Calculation settings** lets you adjust thresholds and FSS half-window sizes. The metric chips show which scores are already calculated. Use **Runs → Configure diagnostics** to calculate a custom subset.
 
 ## Test and package
 
