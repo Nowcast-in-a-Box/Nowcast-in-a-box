@@ -30,6 +30,7 @@ func (s *Server) handleOrderOptions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	data := []any{}
+	desktopUnavailable := []any{}
 	ids := []string{}
 	for id := range s.Resources.Data {
 		ids = append(ids, id)
@@ -37,6 +38,14 @@ func (s *Server) handleOrderOptions(w http.ResponseWriter, r *http.Request) {
 	sort.Strings(ids)
 	for _, id := range ids {
 		resource := s.Resources.Data[id]
+		if id == "dpc_sri_geotiff" {
+			if irene := s.Resources.Models[id]["irene"]; irene != nil {
+				desktopUnavailable = append(desktopUnavailable, map[string]string{
+					"name": irene.Name, "dataset": resource.Name,
+					"reason": "The DPC reader, IRENE model and ensemble converter are available separately. This Handler build does not yet run them as one forecast workflow.",
+				})
+			}
+		}
 		models := []any{}
 		modelIDs := []string{}
 		for modelID := range s.Resources.Models[id] {
@@ -65,5 +74,5 @@ func (s *Server) handleOrderOptions(w http.ResponseWriter, r *http.Request) {
 	if limit <= 0 || limit > 32 {
 		limit = 32
 	}
-	writeJSON(w, 200, map[string]any{"data": data, "methods": methods, "max_batch_samples": limit})
+	writeJSON(w, 200, map[string]any{"data": data, "methods": methods, "max_batch_samples": limit, "desktop_unavailable_models": desktopUnavailable})
 }

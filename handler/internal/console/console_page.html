@@ -1795,6 +1795,10 @@ async function loadOrderOptions() {
   try {
     const options = await api("/v1/order-options");
     if (!options.data?.length) throw new Error("No supported data sources are configured");
+    if (desktopMode && options.desktop_unavailable_models?.length) {
+      // The DPC ensemble stages are not independent forecast choices.
+      options.data = options.data.filter(data => data.id !== "dpc_sri_geotiff");
+    }
     orderOptions = options;
     $("order-data").replaceChildren(...orderOptions.data.map(data => {
       const option = el("option", data.name || data.id); option.value = data.id; return option;

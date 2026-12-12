@@ -523,6 +523,20 @@ function renderModelCatalog() {
     }
     groups.push(group);
   }
+  for (const model of orderOptions.desktop_unavailable_models || []) {
+    const group = el("section");
+    group.className = "catalog-group";
+    group.append(el("h3", model.dataset));
+    const row = el("div");
+    row.className = "model-line";
+    const badge = el("span", "Workflow unavailable");
+    badge.className = "badge badge--warning model-badge";
+    const reason = el("p", model.reason);
+    reason.className = "muted";
+    row.append(el("strong", model.name), badge, reason);
+    group.append(row);
+    groups.push(group);
+  }
   $("model-hub-status").textContent = groups.length ? "" : "No compatible models are available.";
   $("model-catalog").replaceChildren(...groups);
   paintModelStates();
