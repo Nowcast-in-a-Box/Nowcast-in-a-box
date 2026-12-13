@@ -1443,6 +1443,7 @@ function renderParams(entry) {
           const at = state.picked[key].indexOf(value);
           if (at >= 0) state.picked[key].splice(at, 1); else state.picked[key].push(value);
           renderParams(entry);
+          void runQuery();
         },
       }))));
   }));
@@ -1549,6 +1550,9 @@ async function runQuery() {
     return true;
   }
 
+  $("#chart-card").hidden = true;
+  $("#chart-empty").hidden = false;
+  $("#chart-empty").textContent = "Updating chart…";
   mount(host, empty("Querying…"));
   const params = queryParams();
   // What the table expands by has to be what the chart draws, or the two would
@@ -1615,12 +1619,8 @@ function showChart(params) {
     for (const extra of many) chart.append("panel", extra);
   } else {
     chart.set("x", $("#q-axis").value);
-    // One line per model. A parameter filtered to more than one value becomes a
-    // panel each, not another line: three thresholds overlaid read as three ways
-    // of scoring one forecast, and side by side they read as one score moving
-    // with the threshold.
     chart.set("series", "member");
-    for (const extra of many) chart.append("panel", extra);
+    for (const extra of many) chart.append("series", extra);
   }
 
   state.chartUrl = `/api/chart?${chart.toString()}`;
@@ -1663,7 +1663,24 @@ function renderLegend() {
   // an artefact of the drawing, so the key is where it gets said.
   const gapped = new Set(((state.lastQuery || {}).records || [])
     .filter(r => r.value === null).map(r => r.member));
-  if (all.length < 2) return mount(host);      // one model needs no key
+  const many = manyParams();
+  // Match report/chart.py's sorted series tuples and SVG palette.
+  const keys = ["member", ...many];
+  const palette = ["#1f6feb", "#d1495b", "#2e8b57", "#8b5cf6", "#d97706", "#0891b2", "#be185d", "#4b5563"];
+  const series = new Map();
+  if (many.length) {
+    for (const row of state.lastQuery?.records || []) {
+      const key = keys.map(k => String(row[k]));
+      series.set(JSON.stringify(key), key);
+    }
+  }
+  const labels = [...series.values()].sort((a,b) => {
+    const i = a.findIndex((v,j) => v !== b[j]);
+    return i < 0 ? 0 : a[i] < b[i] ? -1 : 1;
+  }).map(([member,...values], i) => h("span", {class:"chip legend"},
+    h("span", {class:"dot", style:"background:" + palette[i % palette.length]}),
+    [member, ...values.map((v,j) => PARAM_LABEL[many[j]] + unitFor(many[j]) + " " + v)].join(" · ")));
+  if (all.length < 2) return mount(host, labels);
   mount(host, all.map(name => {
     const shown = !state.hidden.includes(name);
     return h("button", {
@@ -1682,9 +1699,10 @@ function renderLegend() {
         if (at >= 0) state.hidden.splice(at, 1); else state.hidden.push(name);
         if (state.lastQuery) runQuery(); else renderLegend();
       },
-    }, h("span", { class: "dot", style: `background:${colours[name] || "#888"}` }),
+    }, many.length ? "" : h("span", { class: "dot", style: `background:${colours[name] || "#888"}` }),
        name + (gapped.has(name) ? " (gap)" : ""));
   }));
+  host.append(...labels);
 }
 
 function renderKindChips() {

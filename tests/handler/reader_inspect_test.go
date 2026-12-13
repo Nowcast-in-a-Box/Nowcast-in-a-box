@@ -53,9 +53,14 @@ func TestReaderInspect(t *testing.T) {
 		calls = append(calls, args[0])
 		switch args[0] {
 		case "image":
+			if !reflect.DeepEqual(args, []string{"image", "inspect", image}) {
+				t.Fatal(args)
+			}
 			if present {
 				return 0, []byte("id"), nil
 			}
+			return 1, nil, nil
+		case "info":
 			return 0, nil, nil
 		case "build":
 			if !reflect.DeepEqual(args, []string{"build", "--load", "--file", filepath.Join(root, "adapters", "reader_probe", "Dockerfile"), "--tag", image, root}) {
@@ -84,11 +89,11 @@ func TestReaderInspect(t *testing.T) {
 			t.Fatal(w)
 		}
 	}
-	if strings.Join(calls, " ") != "image build run image run" {
+	if strings.Join(calls, " ") != "image info build run image run" {
 		t.Fatal(calls)
 	}
 	s.Runner = inspectRunner(func(args ...string) (int, []byte, error) {
-		if args[0] != "image" {
+		if args[0] != "image" && args[0] != "info" {
 			t.Fatal(args)
 		}
 		return -1, nil, fmt.Errorf("docker unavailable")

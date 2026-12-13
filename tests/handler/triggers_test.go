@@ -510,3 +510,27 @@ func TestScheduledTriggerFiresAtMostOncePerDuePoint(t *testing.T) {
 		t.Fatalf("scheduled key shape: %q", key)
 	}
 }
+
+func TestBatchTriggerAdvancesToLastWindow(t *testing.T) {
+	_, server, runner := triggerServer(t)
+	pkg := saveOrder(t, server)
+	id := createTrigger(t, server, map[string]any{"package_id": pkg, "kind": "new_data", "window_mode": "all"})
+	fire := func() map[string]any {
+		_, result := triggerDo(t, server, "POST", "/v1/triggers/"+id+"/fire", nil)
+		return result
+	}
+	runner.setSamples(sampleList(t))
+	if got := fire(); got["last_outcome"] != "waiting" {
+		t.Fatal(got)
+	}
+	const latest = "2017-06-27T00:40:00Z"
+	runner.setSamples(sampleList(t, [2]string{"S710140", "2017-06-27T00:35:00Z"}, [2]string{"S710140", latest}))
+	first := fire()
+	if first["last_start"] != latest {
+		t.Fatal(first)
+	}
+	waitForJobEnd(t, server, first["last_run_id"].(string))
+	if again := fire(); again["last_outcome"] != "skipped" {
+		t.Fatal(again)
+	}
+}

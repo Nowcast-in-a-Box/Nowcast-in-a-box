@@ -1,0 +1,5 @@
+FROM nib-reader-cma-radar:local-v1
+COPY adapters/runtime.py /app/adapters/runtime.py
+COPY adapters/cma_radar/source.py /app/adapters/cma_radar/source.py
+COPY utils/stored_fields.py /app/utils/stored_fields.py
+ENV NIB_CMA_LIVE=1

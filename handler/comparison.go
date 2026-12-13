@@ -2,6 +2,7 @@ package handler
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
 	"path"
@@ -11,6 +12,7 @@ import (
 )
 
 type mapProduct struct {
+	ModelID     string `json:"model_id"`
 	RunID       string `json:"run_id"`
 	Model       string `json:"model"`
 	Sample      string `json:"sample"`
@@ -83,7 +85,7 @@ func mapProducts(runs, id string) []mapProduct {
 		if name == "" {
 			name = attempt.Model
 		}
-		product := mapProduct{RunID: id, Model: name, Sample: sample, Forecast: base + forecast}
+		product := mapProduct{RunID: id, ModelID: attempt.Model, Model: name, Sample: sample, Forecast: base + forecast}
 		observed := attempt.Path + "/observed/viewer.json"
 		if _, ok := mapProductPath(root, observed); ok {
 			product.Observation = base + observed
@@ -102,6 +104,26 @@ func (s *Server) handleMapProducts(w http.ResponseWriter, r *http.Request) {
 		} else {
 			runtimeError(w, 500, err)
 		}
+		return
+	}
+	// Overview requests a single forecast. Do not start a viewer for another run.
+	if id := r.URL.Query().Get("overview_run"); id != "" {
+		if !idPattern.MatchString(id) || r.URL.Query().Get("model") == "" {
+			runtimeError(w, 400, fmt.Errorf("invalid overview selection"))
+			return
+		}
+		for _, product := range mapProducts(runs, id) {
+			if product.ModelID != r.URL.Query().Get("model") || product.Sample != r.URL.Query().Get("sample") {
+				continue
+			}
+			if err := s.ensureDiagnosticsViewer(id, false); err != nil {
+				runtimeError(w, 503, err)
+				return
+			}
+			writeJSON(w, 200, []mapProduct{product})
+			return
+		}
+		writeJSON(w, 200, []mapProduct{})
 		return
 	}
 	entries, err := os.ReadDir(runs)

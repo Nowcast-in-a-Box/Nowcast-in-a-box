@@ -1,6 +1,6 @@
 {
   "name": "nib-desktop",
-  "version": "0.0.13",
+  "version": "2.0.0-alpha.1",
   "private": true,
   "description": "Nowcast-in-a-Box desktop shell",
   "author": "Nowcast-in-a-Box contributors",
@@ -9,6 +9,7 @@
     "test": "node --test test/*.test.cjs",
     "prepare:nib": "node scripts/prepare.cjs",
     "dev": "npm run prepare:nib && electron .",
+    "pack:offline": "NIB_OFFLINE=1 npm run pack",
     "pack": "npm run prepare:nib && electron-builder --dir",
     "dist": "npm run prepare:nib && electron-builder"
   },

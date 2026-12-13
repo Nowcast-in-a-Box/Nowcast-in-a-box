@@ -177,6 +177,11 @@ func (s *Server) pendingResources(dataID string, models []string) resourceSnapsh
 			continue
 		}
 		items = append(items, resourceItem{Kind: "image", ID: model.Container.Image, Status: "preparing"}, resourceItem{Kind: "weight", ID: id, Status: "preparing"})
+		if dataID == ireneData && id == ireneModel {
+			if converter := s.Resources.Models[dataID][ireneConverter]; converter != nil {
+				items = append(items, resourceItem{Kind: "image", ID: converter.Container.Image, Status: "preparing"})
+			}
+		}
 	}
 	snapshot.Execution = groupFromItems(items)
 	return snapshot
@@ -356,7 +361,13 @@ func (s *Server) prepareExecution(dataID string, models []string) {
 		if resource, err := s.modelResource(dataID, model); err == nil && resource.Weights.Status == "not_required" {
 			item.Message = "no separate weights required"
 		}
-		if err := s.prepareModelWeight(ctx, dataID, model); err != nil {
+		err := s.prepareModelWeight(ctx, dataID, model)
+		if err != nil && ireneSource(dataID) && model == ireneModel && s.currentConfig().Paths.WeightSource == "" {
+			if resource, lookupErr := s.modelResource(dataID, model); lookupErr == nil {
+				err = s.prepareIreneVolume(ctx, resource)
+			}
+		}
+		if err != nil {
 			item.Status, item.Message = "failed", err.Error()
 		}
 		s.updateResourceItem(item)
@@ -403,6 +414,12 @@ sys.exit(0 if h.hexdigest()==sys.argv[2] else 1)`
 	target := filepath.Join(s.currentConfig().Paths.Artifacts, dataID, modelID, resource.Weights.File)
 	if err := verifyWeight(target, resource.Weights.SHA256); err == nil {
 		return ctx.Err()
+	}
+	if ireneSource(dataID) && modelID == ireneModel {
+		err := s.checkIreneVolume(ctx, resource)
+		if err == nil || s.currentConfig().Paths.WeightSource == "" {
+			return err
+		}
 	}
 	return s.copyWeight(ctx, dataID, modelID, resource, target)
 }

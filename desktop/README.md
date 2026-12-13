@@ -1,4 +1,4 @@
-# NiB Desktop 2.0 · Phase 1
+# NiB Desktop 2.0 Alpha 1
 
 The Electron app uses the local Go Handler, Atlas declarations, Docker runtime, and diagnostics viewer from NiB v0.0.13. The browser console and command-line tools are still available.
 
@@ -50,3 +50,28 @@ CSC_IDENTITY_AUTO_DISCOVERY=false npm --prefix desktop run pack
 ```
 
 The macOS command builds an unsigned unpacked app under `desktop/dist/`. Build native installers independently on macOS, Windows, and Linux. Signing, notarization, and installation testing are required before distributing builds.
+
+## Alpha 1 local freeze
+
+Tag `desktop-v2.0.0-alpha.1` tracks the source on `feat/desktop-2.0`. Base product NiB v0.0.13, Atlas 3795c42d6d55c3c19d9a72ff11b8c50c5c42fce0. The UI, Handler version check, CMA live reader, asynchronous verification, workflow editor, model connections and offline fixes through Phase 1.27 are included. Quit older desktop builds and stop their Handler through the original launcher before changing versions.
+
+### Rebuild the Apple Silicon offline kit
+
+Use a recursive checkout. Tested with Go 1.25.6, Node 24.13.0 and npm 11.6.2. Run these commands at the repository root. Build dependencies may require network access.
+
+```sh
+git submodule update --init --recursive
+npm --prefix desktop ci
+npm --prefix desktop test
+CSC_IDENTITY_AUTO_DISCOVERY=false npm --prefix desktop run pack:offline
+mkdir -p ../outputs
+desktop/scripts/assemble-offline.sh "$NIB_OFFLINE_ASSETS" ../outputs
+```
+
+Set NIB_OFFLINE_ASSETS to an extracted trusted Phase 1.26 or Alpha 1 kit with its original Docker, Models and Sample-Data folders. The assembler copies only the 243 files in offline/assets.sha256, checks their hashes and refuses an existing output. Keep the original kit as the binary dependency archive. Rebuilding upstream third-party images from source is outside this freeze. Docker Desktop is required separately. The app is locally signed and not notarized. See [installation and limitations](offline/README.md).
+
+The offline release stamps the Handler and shell with a distinct offline identity. The build obtains the IRENE image ID from offline/Docker/images.txt. It leaves the source registry reference unchanged. Missing inspection images require local installation instead of an implicit Docker build. The standard pack command retains the online runtime. Both modes use the same local profile.
+
+### Validation record
+
+Full scripts/run-tests.sh precheck passed with Ruff, Go vet, Go tests and Python suites (210 adapters/runtime, 658 verification and 190 visualization passed, 46 skipped in total). Eight Electron tests passed. Local offline ZIP integrity, signature, nine image IDs, IRENE cache and a network-disabled CMA sample probe passed on a populated Docker Desktop host. Clean-machine installation and a fresh three-model forecast with the final Alpha ZIP remain unverified. Earlier Phase 1.27 testing on another Mac predates this rebuild.

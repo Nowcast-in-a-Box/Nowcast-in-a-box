@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -43,6 +44,13 @@ const (
 
 // Trigger is one saved order plus the condition that re-runs it.
 type Trigger struct {
+	Radar             RadarScan      `json:"radar,omitempty"`
+	Pending           []pendingCheck `json:"pending_checks,omitempty"`
+	VerifiedRun       string         `json:"verified_run,omitempty"`
+	VerificationError string         `json:"verification_error,omitempty"`
+	LastInit          string         `json:"last_init,omitempty"`
+	windows           []sampleWindow
+
 	ID                string `json:"id"`
 	PackageID         string `json:"package_id"`
 	Enabled           bool   `json:"enabled"`
@@ -161,6 +169,7 @@ func (s *Server) triggersSnapshot() []*Trigger {
 	copies := make([]*Trigger, 0, len(triggers))
 	for _, trigger := range triggers {
 		copy := *trigger
+		copy.Pending = slices.Clone(trigger.Pending)
 		copies = append(copies, &copy)
 	}
 	return copies
@@ -322,6 +331,7 @@ func (s *Server) fireTrigger(id string, now, due time.Time) {
 	outcome, start, runID, skipped, err := s.startTriggerRun(trigger, due)
 	stamp := now.UTC()
 	updateErr := s.updateTrigger(id, func(stored *Trigger) {
+		stored.Radar = trigger.Radar
 		stored.LastPollAt = &stamp
 		stored.LastOutcome = outcome
 		stored.LastSkipped = skipped
@@ -335,6 +345,7 @@ func (s *Server) fireTrigger(id string, now, due time.Time) {
 			stored.LastStart = start
 			stored.LastRunID = runID
 			stored.LastDataID = trigger.LastDataID
+			stored.LastInit = trigger.LastInit
 		}
 		if stored.Kind == triggerKindSchedule {
 			cursor := due.UTC()
@@ -346,6 +357,9 @@ func (s *Server) fireTrigger(id string, now, due time.Time) {
 			}
 		}
 	})
+	if trigger.Enabled && len(trigger.Pending) > 0 {
+		s.scheduleRadarVerification(trigger)
+	}
 	if updateErr != nil {
 		s.note("triggers: " + updateErr.Error())
 	}
@@ -356,6 +370,7 @@ func (s *Server) fireTrigger(id string, now, due time.Time) {
 
 // startTriggerRun picks the windows for one fire and admits the run.
 func (s *Server) startTriggerRun(trigger *Trigger, due time.Time) (outcome, start, runID string, skipped int, err error) {
+	trigger.Radar = RadarScan{}
 	order, request, _, err := s.loadOrder(trigger.PackageID)
 	if err != nil {
 		return outcomeFailed, "", "", 0, fmt.Errorf("saved YAML order unavailable; legacy ZIP triggers cannot run: %w", err)
@@ -374,15 +389,23 @@ func (s *Server) startTriggerRun(trigger *Trigger, due time.Time) (outcome, star
 		// Every scheduled point is its own run of the frozen window.
 		key += ":order:" + due.UTC().Format(time.RFC3339)
 	} else {
-		windows, err := s.newestSamples(context.Background(), request.DataID)
+		if request.DataID == "cma_radar" {
+			trigger.Radar.Folder = s.dataRoot(request.DataID)
+		}
+		windows, err := s.newestSamples(s.serviceContext(), request.DataID, &trigger.Radar)
+		trigger.windows = windows
 		if err != nil {
 			return outcomeFailed, "", "", 0, err
+		}
+		if !slices.ContainsFunc(windows, func(w sampleWindow) bool { return w.Ready }) {
+			return "waiting", "", "", 0, nil
 		}
 		chosen, rest := unseenWindows(windows, lastStart, trigger.WindowMode, limit)
 		if len(chosen) == 0 {
 			return outcomeSkipped, "", "", rest, nil
 		}
 		windows = chosen
+		trigger.LastInit = chosen[len(chosen)-1].Init
 		// The window decides the event, not the package that was saved earlier.
 		request.StartTime = windows[0].Start
 		request.EventID = windows[0].EventID
@@ -402,21 +425,41 @@ func (s *Server) startTriggerRun(trigger *Trigger, due time.Time) (outcome, star
 		// The idempotency key already ran, including before a Handler restart.
 		return outcomeSkipped, request.StartTime, job.ID, skipped, nil
 	}
-	return outcomeStarted, request.StartTime, job.ID, skipped, nil
+	cursor := request.StartTime
+	if trigger.StartSource != triggerStartOrder && len(request.SampleStarts) > 1 {
+		cursor = request.SampleStarts[len(request.SampleStarts)-1]
+	}
+	return outcomeStarted, cursor, job.ID, skipped, nil
 }
 
 // sampleWindow is one runnable window as the data reader declares it.
 type sampleWindow struct {
-	EventID string `json:"event_id"`
-	Start   string `json:"context_start_time"`
-	Ready   bool   `json:"ready"`
+	Init                string `json:"init_time"`
+	EchoTargetAvailable *bool  `json:"echo_target_available,omitempty"`
+	TargetAvailable     *bool  `json:"target_available,omitempty"`
+	EventID             string `json:"event_id"`
+	Start               string `json:"context_start_time"`
+	Ready               bool   `json:"ready"`
 }
 
-func (s *Server) newestSamples(ctx context.Context, dataID string) ([]sampleWindow, error) {
+func (s *Server) newestSamples(ctx context.Context, dataID string, scan *RadarScan) ([]sampleWindow, error) {
 	const pageSize = 500
 	page, err := s.listSamples(ctx, dataID, 0, pageSize, "")
 	if err != nil {
 		return nil, err
+	}
+	if dataID == "cma_radar" {
+		scan.Incomplete, _ = page["incomplete"].(string)
+		scan.Duplicate, _ = page["duplicate"].(string)
+		scan.Latest, _ = page["latest_radar"].(string)
+		scan.File, _ = page["latest_file"].(string)
+		if missing, ok := page["missing_scans"].([]any); ok {
+			for _, v := range missing {
+				if stamp, ok := v.(string); ok {
+					scan.Missing = append(scan.Missing, stamp)
+				}
+			}
+		}
 	}
 	windows := decodeSampleWindows(page)
 	total, _ := page["total"].(float64)
@@ -667,6 +710,7 @@ func decodeTriggerInput(w http.ResponseWriter, r *http.Request) (triggerInput, b
 }
 
 type triggerResponse struct {
+	RunStatus string `json:"run_status,omitempty"`
 	Trigger
 	NextDue string `json:"next_due,omitempty"`
 }
@@ -679,6 +723,29 @@ func (s *Server) triggerResponses() []triggerResponse {
 	responses := make([]triggerResponse, 0, len(sortByCreated))
 	for _, trigger := range sortByCreated {
 		response := triggerResponse{Trigger: *trigger}
+		if trigger.LastRunID != "" && idPattern.MatchString(trigger.LastRunID) {
+			var job Job
+			if readResultJSON(filepath.Join(s.Config.Paths.Runs, trigger.LastRunID, "job.json"), &job) {
+				response.RunStatus = job.Status
+				if response.LastInit == "" && job.Request.DataID == "cma_radar" && job.ID == trigger.LastRunID {
+					var manifest struct {
+						Sample  savedSample
+						Samples []savedSample
+					}
+					if readResultJSON(filepath.Join(s.Config.Paths.Runs, job.ID, "manifest.json"), &manifest) {
+						init := manifest.Sample.Init
+						for _, sample := range manifest.Samples {
+							if sample.Init.After(init) {
+								init = sample.Init
+							}
+						}
+						if !init.IsZero() {
+							response.LastInit = init.UTC().Format(time.RFC3339)
+						}
+					}
+				}
+			}
+		}
 		if trigger.Kind == triggerKindSchedule {
 			if point, ok := nextDue(trigger, scheduleBase(trigger)); ok {
 				response.NextDue = point.UTC().Format(time.RFC3339)
@@ -698,7 +765,7 @@ func (s *Server) handleTriggersList(w http.ResponseWriter, r *http.Request) {
 	if tick <= 0 {
 		tick = defaultTriggerTick
 	}
-	writeJSON(w, 200, map[string]any{"triggers": s.triggerResponses(), "tick_seconds": int(tick.Seconds())})
+	writeJSON(w, 200, map[string]any{"runs_dir": s.currentConfig().Paths.Runs, "triggers": s.triggerResponses(), "tick_seconds": int(tick.Seconds())})
 }
 
 func (s *Server) handleTriggerCreate(w http.ResponseWriter, r *http.Request) {

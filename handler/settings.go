@@ -175,8 +175,12 @@ func (s *Server) dataRoot(id string) string {
 }
 
 type settingsDataset struct {
-	ID    string `json:"id"`
-	Title string `json:"title"`
+	Instrument string          `json:"instrument,omitempty"`
+	Formats    []string        `json:"formats,omitempty"`
+	Cadence    int             `json:"native_cadence_minutes,omitempty"`
+	Channels   json.RawMessage `json:"channels,omitempty"`
+	ID         string          `json:"id"`
+	Title      string          `json:"title"`
 }
 
 func (s *Server) settingsDatasets() []settingsDataset {
@@ -189,13 +193,19 @@ func (s *Server) settingsDatasets() []settingsDataset {
 		Readers []settingsDataset `json:"data_adapters"`
 	}
 	raw, err := os.ReadFile(filepath.Join(root, "atlas", "runtime", "adapters-catalog.json"))
-	if err == nil && json.Unmarshal(raw, &catalog) == nil && catalog.Readers != nil {
-		return catalog.Readers
-	}
 	datasets := []settingsDataset{}
+	seen := map[string]bool{}
+	if err == nil && json.Unmarshal(raw, &catalog) == nil {
+		datasets = append(datasets, catalog.Readers...)
+		for _, item := range datasets {
+			seen[item.ID] = true
+		}
+	}
 	if resources != nil {
 		for _, data := range resources.DataSources() {
-			datasets = append(datasets, settingsDataset{ID: data.ID, Title: data.Name})
+			if !seen[data.ID] {
+				datasets = append(datasets, settingsDataset{ID: data.ID, Title: data.Name})
+			}
 		}
 	}
 	return datasets
@@ -243,6 +253,13 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 	if decoder.Decode(&struct{}{}) != io.EOF {
 		runtimeError(w, 400, fmt.Errorf("one request object required"))
 		return
+	}
+	if r.URL.Query().Get("check_weight_folder") == "1" && update.WeightSource != nil && *update.WeightSource != "" {
+		path := *update.WeightSource
+		if info, err := os.Stat(path); !filepath.IsAbs(path) || err != nil || !info.IsDir() {
+			runtimeError(w, 422, fmt.Errorf("weight source must be an accessible local directory"))
+			return
+		}
 	}
 	s.saveSettings(w, update)
 }
@@ -459,6 +476,7 @@ func (s *Server) saveSettings(w http.ResponseWriter, update settingsUpdate) {
 				value = filepath.Join(filepath.Dir(path), value)
 			}
 			cfg.Paths.WeightSource = filepath.Clean(value)
+
 		}
 	}
 	if err := writeSettings(cfg, settings); err != nil {

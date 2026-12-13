@@ -34,8 +34,11 @@ type Order struct {
 }
 
 type OrderRegion struct {
-	CenterLon *float64 `json:"center_lon" yaml:"center_lon"`
-	CenterLat *float64 `json:"center_lat" yaml:"center_lat"`
+	WidthKM      *int     `json:"width_km,omitempty" yaml:"width_km,omitempty"`
+	HeightKM     *int     `json:"height_km,omitempty" yaml:"height_km,omitempty"`
+	ResolutionKM *int     `json:"resolution_km,omitempty" yaml:"resolution_km,omitempty"`
+	CenterLon    *float64 `json:"center_lon" yaml:"center_lon"`
+	CenterLat    *float64 `json:"center_lat" yaml:"center_lat"`
 }
 
 type OrderVerification struct {
@@ -137,13 +140,20 @@ func Normalize(order Order, resources *resources.Resources, maxSamples int) (Ord
 	names := map[string]string{}
 	for _, id := range order.Models {
 		model, ok := resources.ModelByID(order.DataID, id)
-		if !ok || selected[id] {
+		if !ok || selected[id] || (order.DataID == "dpc_sri_geotiff" && id == "irene_converter") {
 			return fail("models must be distinct and packaged for the selected data source")
 		}
 		selected[id], names[id] = true, model.Name
 	}
 	order.Models = append([]string{}, order.Models...)
 	sort.Strings(order.Models)
+	if order.DataID == "dpc_sri_geotiff" {
+		for _, start := range order.SampleStarts {
+			if order.EventID != strings.ReplaceAll(start[:10], "-", "") {
+				return fail("DPC event_id must match the selected sample date (YYYYMMDD)")
+			}
+		}
+	}
 	if order.Region != nil && order.DataID != "cma_radar" {
 		return fail("region is only supported for cma_radar")
 	}
@@ -161,7 +171,29 @@ func Normalize(order Order, resources *resources.Resources, maxSamples int) (Ord
 		if math.IsNaN(lon) || math.IsNaN(lat) || lon < 76 || lon > 132 || lat < 15 || lat > 51 {
 			return fail("region center must be within longitude 76..132 and latitude 15..51")
 		}
-		order.Region = &OrderRegion{CenterLon: &lon, CenterLat: &lat}
+		if order.Region == nil {
+			order.Region = &OrderRegion{CenterLon: &lon, CenterLat: &lat}
+		}
+		region := order.Region
+		if region.WidthKM != nil || region.HeightKM != nil || region.ResolutionKM != nil {
+			if len(order.Models) != 1 || !selected["irene"] {
+				return fail("custom domains require IRENE alone on CMA Radar")
+			}
+			if region.WidthKM == nil || region.HeightKM == nil {
+				return fail("provide both width_km and height_km")
+			}
+			if region.ResolutionKM != nil && *region.ResolutionKM != 1 {
+				return fail("IRENE requires 1 km resolution")
+			}
+			for _, n := range []int{*region.WidthKM, *region.HeightKM} {
+				if n < 128 || n > 1024 || n%32 != 0 {
+					return fail("width and height must each be 128–1024 km in steps of 32 km")
+				}
+			}
+			request.WidthKM, request.HeightKM = *region.WidthKM, *region.HeightKM
+			resolution := 1
+			region.ResolutionKM = &resolution
+		}
 		request.CenterLon, request.CenterLat = lon, lat
 	}
 	if order.Verification != nil {

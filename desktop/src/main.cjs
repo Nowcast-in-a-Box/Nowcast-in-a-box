@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, session } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, session, shell } = require('electron');
 const fs = require('node:fs');
 const { execFile, spawn } = require('node:child_process');
 const { promisify } = require('node:util');
@@ -119,7 +119,7 @@ async function launch() {
       url: prepared.url,
       configPath: prepared.configPath,
       expectedVersion: version,
-      expectedDesktopUI: "2.0-phase1.5",
+      expectedDesktopUI: app.getVersion() + (fs.existsSync(bundledPath('offline.flag')) ? '-offline' : ''),
       runStatus: () => runStatus(binary, prepared.configPath),
       spawnStart: () => new Promise((resolve, reject) => {
         const child = spawn(binary, ['start', '-config', prepared.configPath], {
@@ -140,6 +140,19 @@ async function launch() {
 if (singleInstance) app.whenReady().then(() => {
   session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false));
   session.defaultSession.setPermissionCheckHandler(() => false);
+  ipcMain.handle('nib:open-runs', async event => {
+    if (!mainWindow || event.sender !== mainWindow.webContents || event.senderFrame !== mainWindow.webContents.mainFrame ||
+        !isAllowedAppURL(event.senderFrame.url, appPorts)) throw new Error('Only the local NiB console can open runs.');
+    const error = await shell.openPath(path.join(app.getPath('userData'), 'runs'));
+    if (error) throw new Error(error);
+  });
+  ipcMain.handle('nib:host-gpu', async event => {
+    if (!mainWindow || event.sender !== mainWindow.webContents || event.senderFrame !== mainWindow.webContents.mainFrame ||
+        !isAllowedAppURL(event.senderFrame.url, appPorts)) throw new Error('Local console only');
+    const info = await app.getGPUInfo('basic');
+    const devices = info.gpuDevice || [];
+    return devices.find(device => device.active)?.deviceString || (devices.length ? 'Graphics adapter detected' : 'Not detected');
+  });
   ipcMain.handle('nib:choose-folder', async event => {
     if (!mainWindow || event.sender !== mainWindow.webContents || event.senderFrame !== mainWindow.webContents.mainFrame ||
         !isAllowedAppURL(event.senderFrame.url, appPorts)) throw new Error('Folder picker is available only in the local NiB console');

@@ -31,6 +31,28 @@ Key facts:
   SHA-256-verified by a Handler artifact mechanism. Local tests use Docker
   volume `irene-nib-test-artifacts`.
 
+## Run IRENE in NiB Desktop
+
+1. Start Docker. In **Data Sources**, select and save a folder for **Italy DPC
+   SRI GeoTIFF for IRENE**. It must contain at least six consecutive
+   five-minute scans named `dpc_sri.YYYYMMDDHHMM.tif`.
+2. In **Model Hub**, find **IRENE ConvGRU · Italy DPC SRI** and select
+   **Prepare model**. With Docker online, the Handler prepares all three
+   images and initializes the named Docker volume `irene-nib-test-artifacts`.
+   It uses the original IT4LIA checkpoint revision
+   `39d3c0fbee04207bac193a8bd8ea35120c63f1f5` and the pinned image's
+   artifact utility to verify the checkpoint and extract `irene.pt`.
+   A verified local file imported earlier also works.
+3. Select **Use in forecast**, choose an event and a ready window, then run the
+   workflow. The Handler runs the reader, ConvGRU and ensemble converter in
+   sequence, with networking disabled for the forecast stages. The upstream
+   image uses Linux AMD64. On Apple Silicon, Docker runs it through emulation.
+
+The sample time is the first context scan. The sixth scan is the forecast
+initialization time. The converted product has four members, twelve five-minute
+leads, and a fixed 256 × 256 DPC domain. Verification additionally requires
+matching observations for the forecast valid times.
+
 ## Files in this update
 
 ```text
@@ -61,14 +83,18 @@ docker build -f adapters/dpc_sri_geotiff/irene_converter/Dockerfile `
   -t nib-irene-converter:local .
 ```
 
-On first use, initialize the verified IRENE artifacts while online:
+For manual preparation with the upstream downloader, run this from the
+repository root on macOS. Desktop uses the same volume and verifies the
+manifest and SHA-256 before mounting it read-only for offline inference.
+If the upstream default checkpoint changes, use **Prepare model** to
+retrieve the pinned revision. Keep the Docker context consistent.
 
-```powershell
-docker run --rm `
-  -v irene-nib-test-artifacts:/app/artifacts/v1 `
-  --entrypoint /opt/venv/bin/irene-download-artifacts `
-  ghcr.io/sinapse-inpe/irene-nowcast:latest `
-  --bundle /app/artifacts/v1
+```bash
+image=$(awk '/  image:/ {print $2}' adapters/dpc_sri_geotiff/irene/runtime.yaml)
+docker run --rm --platform linux/amd64 \
+  -v irene-nib-test-artifacts:/app/artifacts/v1 \
+  --entrypoint /opt/venv/bin/irene-download-artifacts \
+  "$image" --bundle /app/artifacts/v1
 ```
 
 ## 2. Create a run from local full DPC GeoTIFF data

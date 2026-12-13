@@ -27,6 +27,7 @@ function desktopDetails(title, nodes, options = {}) {
 
 function initDesktopWorkflow() {
   initDesktopWorkspace();
+  initRunsBoard();
   $("orders-intro").hidden = true;
   $("import").querySelector("h2").textContent = "Workflow library";
   $("new-order").textContent = "New workflow";
@@ -50,12 +51,23 @@ function initDesktopWorkflow() {
 
   desktopDetails("More: import YAML or Hub selection", [$("import-options")]);
   desktopDetails("Model information", [$("model-parameters")]);
+  $("forecast-more-host").before($("order-diagnostics-heading"), $("order-diagnostics"));
   $("forecast-more-host").append(desktopDetails("Advanced settings", [
-    $("order-id-field"), $("order-diagnostics-heading"), $("order-diagnostics"),
+    $("order-id-field"),
     $("saved-order-actions"), $("editor-revision")
   ]));
+  initWorkflowDesigner();
   $("forecast-choose-folder").addEventListener("click", chooseForecastFolder);
-  $("order-form").addEventListener("change", syncDesktopForecastSummary);
+  $("order-form").addEventListener("invalid", event => {
+    if (event.target.closest(".board-hidden")) inspectStep("all");
+    const details = event.target.closest("details");
+    if (details) details.open = true;
+  }, true);
+  $("order-form").addEventListener("change", event => {
+    // Number edits already rendered on input. Rebuilding the palette during
+    // blur would detach the button between pointerdown and click.
+    if (event.target.type !== "number") syncDesktopForecastSummary();
+  });
   $("order-form").addEventListener("input", syncDesktopForecastSummary);
   $("forecast-compare").addEventListener("change", () => {
     if (!$("forecast-compare").checked) {
@@ -63,6 +75,15 @@ function initDesktopWorkflow() {
       [...inputs].slice(1).forEach(input => { input.checked = false; });
       syncDiagnosticModels();
     }
+  });
+  $("reset-domain").addEventListener("click", () => {
+    $("domain-width").value = $("domain-height").value = "384";
+    $("domain-width").dispatchEvent(new Event("input", {bubbles:true}));
+  });
+  $("domain-presets").addEventListener("click", event => {
+    if (!event.target.dataset.km) return;
+    $("domain-width").value = $("domain-height").value = event.target.dataset.km;
+    $("domain-width").dispatchEvent(new Event("input", {bubbles:true}));
   });
   $("order-models").addEventListener("change", event => {
     if (event.target.name !== "inference-models" || $("forecast-compare").checked || !event.target.checked) return;
@@ -73,12 +94,7 @@ function initDesktopWorkflow() {
     syncDesktopForecastSummary();
   });
 
-  const systems = desktopDetails("System and troubleshooting", [$("image-settings"), $("handler-controls")], { id: "system-settings" });
-  const advanced = el("a", "Scheduled forecasts");
-  advanced.className = "secondary";
-  advanced.href = "#triggers";
-  systems.append(advanced);
-  $("management").append(systems);
+  initPreferences();
   desktopDetails("Advanced run details", [
     $("run-meta"), $("repeat-inference"), $("repeat-status"),
     $("run-config").parentElement, $("run-history")
@@ -183,7 +199,16 @@ function initDesktopWorkspace() {
   const flow = el("ol");
   flow.id = "phase-flow";
   flow.className = "phase-flow";
-  topology.append(el("h2", "Workflow topology"), flow);
+  const all = el("button","All settings");
+  all.id = "board-all";
+  all.type = "button";
+  all.className = "secondary";
+  all.onclick = () => inspectStep("all");
+  topology.append(el("h2", "Workflow canvas"), flow, all);
+  const palette = el("section");
+  palette.id = "block-palette";
+  palette.className = "panel";
+  palette.hidden = true;
   const configuration = el("div");
   configuration.id = "phase-config";
   const empty = el("section");
@@ -191,7 +216,7 @@ function initDesktopWorkspace() {
   empty.className = "panel";
   empty.append(el("h2", "Configuration"), el("p", "Create or open a workflow to configure it."));
   $("import").before(workspace);
-  library.append($("import"), $("orders-view"));
+  library.append($("import"), palette, $("orders-view"));
   const demoStatus = el("p");
   demoStatus.id = "phase-demo-status";
   demoStatus.className = "muted";
@@ -223,40 +248,245 @@ function initDesktopWorkspace() {
 
 function routeDesktopWorkspace() {
   $("phase-workflows").hidden = currentPage !== "orders";
+  $("runs-board").hidden = currentPage !== "history";
   $("phase-run-filters").hidden = currentPage !== "history";
   if (currentPage === "orders") paintWorkflowTopology();
 }
 
-function paintWorkflowTopology(data, windows = [], models = []) {
-  const open = $("order-editor").open;
-  $("phase-config-empty").hidden = open;
-  if (!open) {
-    const none = el("li", "Create or open a workflow to preview its steps.");
-    $("phase-flow").replaceChildren(none);
-    return;
+function initWorkflowDesigner() {
+  const toolbar = el("div");
+  toolbar.id = "workflow-toolbar";
+  toolbar.className = "history-tools";
+  const tabs = el("div");
+  tabs.id = "workflow-tabs";
+  tabs.setAttribute("role","group");
+  tabs.setAttribute("aria-label","Workflow library");
+  for (const [view,label] of [["saved","My workflows"],["templates","Templates"],["import","Import"]]) {
+    const button = el("button",label);
+    button.value = view;
+    button.onclick = () => workflowLibrary(view);
+    tabs.append(button);
   }
-  const node = (name, detail) => {
-    const box = el("div"); box.className = "phase-node";
-    box.append(el("strong", name), el("div", detail));
-    return box;
-  };
-  const branches = el("div");
-  branches.className = "phase-models";
-  branches.append(...(models.length ? models.map(name => node(name, "Forecast model")) : [node("Forecast models", "Choose a compatible model")]));
-  const diagnostics = ["visualization", "verification"].filter(kind => $("defaults-" + kind)?.checked);
-  const steps = [
-    node("Data", data?.name || "Choose a data source"),
-    node("Prepare", windows.length ? windows.length + " selected " + (windows.length === 1 ? "window" : "windows") : "Choose sample windows"),
-    branches,
-    node("Diagnostics", diagnostics.map(kind => kind === "visualization" ? "Visualise" : "Verification").join(" · ") || "No diagnostics selected")
-  ];
-  $("phase-flow").replaceChildren(...steps.map(step => {
-    const item = el("li");
-    item.append(step);
-    return item;
-  }));
+  toolbar.append(tabs,$("new-order"));
+  $("phase-workflows").before(toolbar);
+  const templates = el("section");
+  templates.id = "workflow-templates";
+  templates.className = "panel";
+  $("orders-view").after(templates);
+  $("block-palette").before($("orders-view"), templates);
+  $("import").querySelector("h2").textContent = "Import workflow";
+  $("import").querySelector("details").open = true;
+  $("import").before($("options-error"));
+  workflowLibrary("saved");
+
+  const modes = el("div");
+  modes.id = "workflow-modes";
+  for (const name of ["Basic","Advanced"]) {
+    const button = el("button",name);
+    button.type = "button";
+    button.onclick = () => {
+      inspectStep("all");
+      workflowMode(name);
+      $("order-editor").scrollTop = 0;
+      if (name === "Advanced") $("forecast-more-host").scrollIntoView({block:"nearest"});
+    };
+    modes.append(button);
+  }
+  const header = el("div");
+  header.className = "history-tools";
+  header.append(el("h2","Workflow designer"),modes);
+  const identity = el("div");
+  identity.id = "workflow-identity";
+  $("phase-topology").querySelector("h2").replaceWith(header,identity);
+  const actions = el("div");
+  actions.id = "workflow-actions";
+  actions.className = "history-actions";
+  for (const id of ["validate-order","save-defaults","run-forecast"]) {
+    $(id).setAttribute("form","order-form");
+    actions.append($(id));
+  }
+  $("phase-topology").append(actions);
+  $("close-order").textContent = "Close";
+  $("validate-order").textContent = "Validate";
+  $("order-editor").querySelector(".section-heading").before(el("h2","Configuration"));
+  for (const id of ["editor-error","editor-status","preflight-checks"]) {
+    new MutationObserver(() => {
+      if ($("order-editor").open && $(id).textContent.trim()) $("order-editor").scrollTop = 0;
+    }).observe($(id),{childList:true});
+  }
+  $("order-form").addEventListener("input", updateWorkflowIdentity);
+  $("order-form").addEventListener("change", updateWorkflowIdentity);
 }
 
+function workflowLibrary(view) {
+  $("phase-workflows").dataset.library = view;
+  for (const tab of $("workflow-tabs").children) tab.setAttribute("aria-pressed",String(tab.value === view));
+  if (view === "import") $("import").querySelector("details").open = true;
+  if (view !== "templates") return;
+  const panel = $("workflow-templates");
+  panel.replaceChildren(el("h2","Templates"), el("p","Start a new draft and choose local observation times."));
+  for (const data of orderOptions?.data || []) {
+    const native = data.models.filter(m => !m.profile);
+    if (!native.length) continue;
+    const add = (title,models) => {
+      const button = el("button");
+      button.className = "secondary";
+      button.append(el("strong",title),el("small",models.map(m => m.name || m.id).join(" + ")));
+      button.onclick = () => {
+        if (!discardDraft()) return;
+        showOrder(null,{data_id:data.id, models:models.map(m=>m.id),visualization:{}},{lockDraftData:false});
+        markOrderDirty();
+        inspectStep("prepare");
+      };
+      panel.append(button);
+    };
+    add(data.name,native.slice(0,1));
+    if (native.length > 1) add(data.name+" · Comparison",native.slice(0,2));
+  }
+  if (!panel.querySelector("button")) panel.append(el("p","No template is available from the current model catalogue."));
+}
+
+function workflowMode(name) {
+  const advanced = name === "Advanced";
+  for (const b of $("workflow-modes").children) b.setAttribute("aria-pressed",String(b.textContent === name));
+  $("forecast-more-host").querySelector("details").open = advanced;
+  $("model-parameters").closest("details").open = advanced;
+}
+
+function updateWorkflowIdentity() {
+  const open = $("order-editor").open;
+  $("workflow-actions").hidden = $("workflow-modes").hidden = $("workflow-identity").hidden = !open;
+  $("board-all").hidden = !open || boardStep === "all";
+  $("workflow-identity").textContent = $("order-id").value + " · " + (editorDirty ? "Unsaved changes" : selectedOrder ? "Saved" : "Draft");
+  for (const card of $("orders-body").querySelectorAll(".order-card"))
+    card.classList.toggle("workflow-selected",open && !!selectedOrder && card.dataset.workflow === selectedOrder.order_id);
+}
+
+let boardStep = "all";
+
+function inspectStep(step) {
+  boardStep = step;
+  const fields = {
+    source: [$("order-data").closest(".field"), $("forecast-data-folder")],
+    prepare: [$("order-event").closest(".field"), $("order-starts").closest(".field")],
+    domain: [$("order-region")],
+    models: [$("order-models"), $("model-parameters").closest("details")],
+    outputs: [$("order-diagnostics-heading"), $("order-diagnostics")]
+  };
+  for (const [key, nodes] of Object.entries(fields)) {
+    for (const node of nodes) node.classList.toggle("board-hidden", step !== "all" && step !== key);
+  }
+  $("order-fields").firstElementChild.textContent = ({
+    all: "Inference inputs", source: "Data source", prepare: "Time windows", domain: "Region settings",
+    models: "Model settings", outputs: "Output settings"
+  })[step];
+  $("board-all").hidden = step === "all";
+  for (const button of $("phase-flow").querySelectorAll("[data-step]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.step === step));
+  }
+}
+
+function paintWorkflowTopology(data, windows = []) {
+  const open = $("order-editor").open;
+  const flow = $("phase-flow"), palette = $("block-palette");
+  $("phase-config-empty").hidden = open;
+  palette.hidden = !open;
+  updateWorkflowIdentity();
+  if (!open) {
+    flow.replaceChildren(...["Data source","Time windows & region","Forecast models","Verification & visualization"].map(title => {
+      const row = el("li");
+      row.append(el("strong",title));
+      row.style.padding = "14px";
+      return row;
+    }));
+    return;
+  }
+  if (!data && orderOptions) {
+    data = orderOptions.data.find(item => item.id === $("order-data").value);
+    windows = checked("sample-start");
+  }
+  const focus = document.activeElement;
+  const key = (palette.contains(focus) || flow.contains(focus)) && focus.dataset.block;
+  const button = (label, action, id) => {
+    const b = el("button", label);
+    b.type = "button";
+    b.className = "secondary";
+    b.dataset.block = id;
+    b.onclick = action;
+    return b;
+  };
+  const select = step => {
+    inspectStep(step);
+    $("order-editor").scrollTop = 0;
+    $("order-editor").scrollIntoView({block:"nearest"});
+  };
+  const sections = new Map();
+  const stage = (step, title, detail) => {
+    const row = el("li");
+    const head = button("", () => select(step), step);
+    head.dataset.step = step;
+    head.append(el("strong", title), el("span", detail));
+    row.append(head);
+    sections.set(step, row);
+    return row;
+  };
+  const inputs = [...$("order-models").querySelectorAll('input[name="inference-models"]')];
+  const outputs = ["visualization", "verification"].map(kind => $("defaults-" + kind)).filter(Boolean);
+  flow.replaceChildren(
+    stage("source", "01   Data source", data?.name || "Select data"),
+    stage("prepare", "02   Time windows", [ $("order-event").value, windows.length + (windows.length === 1 ? " window" : " windows")].filter(Boolean).join(" · ")),
+    ...(data?.region ? [stage("domain", "03   Forecast Domain", domainLabel())] : []),
+    stage("models", data?.region ? "04   Forecast" : "03   Forecast", inputs.some(i => i.checked) ? "Run on the same inputs" : "Drop a model here"),
+    stage("outputs", data?.region ? "05   Outputs" : "04   Outputs", outputs.some(i => i.checked) ? "After inference" : "Optional · Forecast files only")
+  );
+  palette.replaceChildren(el("h2","Block palette"), el("p","Drag onto the canvas or click to add. Blocks connect automatically."));
+  const actions = new Map();
+  for (const [step, group, items] of [["models","Models",inputs],["outputs","Outputs",outputs]]) {
+    palette.append(el("strong", group));
+    if (!items.length) palette.append(el("p","No compatible blocks available."));
+    for (const input of items) {
+      const name = step === "models" ? (input.value === "pysteps_lk" ? "pySTEPS LK" : input.labels[0].textContent.split(" · ")[0]) : input.id === "defaults-verification" ? "Verification" : "Visualization";
+      const set = enabled => {
+        if (input.matches(":disabled") || input.checked === enabled) return;
+        if (step === "models" && enabled && inputs.some(i => i.checked)) $("forecast-compare").checked = true;
+        input.checked = enabled;
+        input.dispatchEvent(new Event("change",{bubbles:true}));
+        select(step);
+      };
+      const add = button((input.checked ? "✓ " : "+ ") + name, () => input.checked ? select(step) : set(true), input.id);
+      add.disabled = input.matches(":disabled");
+      add.draggable = !input.checked && !add.disabled;
+      add.ondragstart = event => {
+        event.dataTransfer.setData("application/x-nib-block", input.id);
+        event.dataTransfer.effectAllowed = "copy";
+        sections.get(step).classList.add("drop-target");
+      };
+      add.ondragend = () => sections.get(step).classList.remove("drop-target");
+      actions.set(input.id, () => set(true));
+      palette.append(add);
+      if (input.checked) {
+        const chip = el("div");
+        const remove = button("×", () => set(false), "remove-" + input.id);
+        remove.setAttribute("aria-label", "Remove " + name);
+        remove.disabled = add.disabled;
+        const boxes = step === "outputs" ? document.querySelectorAll('input[name="' + input.id + '-models"]') : [];
+        const label = boxes.length ? name + " · " + [...boxes].filter(b => b.checked).length + "/" + inputs.filter(i => i.checked).length : name;
+        chip.append(el("span",label),remove);
+        sections.get(step).append(chip);
+      }
+    }
+  }
+  const board = $("phase-topology");
+  board.ondragover = event => {
+    if (event.dataTransfer.types.includes("application/x-nib-block")) event.preventDefault();
+  };
+  board.ondrop = event => {
+    event.preventDefault();
+    actions.get(event.dataTransfer.getData("application/x-nib-block"))?.();
+  };
+  inspectStep(boardStep === "domain" && !data?.region ? "all" : boardStep);
+  if (key) document.querySelector('[data-block="' + key + '"]')?.focus({preventScroll:true});
+}
 function startDesktopDemo() {
   if (!discardDraft()) return;
   const data = orderOptions?.data.find(item => item.id === "cma_radar");
@@ -273,12 +503,17 @@ function startDesktopDemo() {
 function reviewDesktopForecast() {
   if (editorBusy || forecastFolderBusy) return;
   try {
-    if (!readOrder()) return;
+    const draft = readOrder();
+    if (!draft) return;
     $("editor-error").replaceChildren();
     const review = $("phase-run-review");
     if (review.open) return;
     review.returnValue = "";
-    $("phase-review-summary").textContent = $("desktop-run-summary").textContent;
+    const outputs = ["visualization","verification"].filter(k => draft[k])
+      .map(k => (k === "verification" ? "Verification" : "Visualization") + ": " + draft[k].models.join(", "));
+    $("phase-review-summary").textContent = [$("order-id").value,$("desktop-run-summary").textContent,
+      "Input starts (UTC): " + checked("sample-start").join(", "),
+      "Outputs: forecast files", ...outputs].join("\n");
     review.showModal();
   } catch (cause) {
     $("editor-error").replaceChildren(noteBlock(cause.message));
@@ -312,15 +547,93 @@ async function loadDesktopOverviewResources() {
   roots.textContent = count ? count + (count === 1 ? " local folder configured." : " local folders configured.") : "No observation folders configured.";
 }
 
+let overviewRequest, overviewKey;
+let overviewCycle;
+let disposeOverview;
+
+function clearOverviewMap() {
+  overviewRequest?.abort();
+  overviewRequest = undefined;
+  overviewKey = undefined;
+  disposeOverview?.();
+  disposeOverview = undefined;
+  overviewCycle = undefined;
+  $("overview-map").hidden = $("overview-open").hidden = true;
+}
+
+async function refreshOverviewMap(latest) {
+  const key = JSON.stringify([latest?.run_id, latest?.sample_id, latest?.model, latest?.init_time]);
+  if (overviewKey !== key) clearOverviewMap();
+  overviewKey = key;
+  if (overviewRequest) return;
+  const request = new AbortController();
+  overviewRequest = request;
+  const host = $("overview-map");
+  const issue = $("overview-issue");
+  const link = $("overview-open");
+  $("overview-preview").hidden = false;
+  if (!overviewCycle) issue.textContent = "Looking for saved visualizations…";
+  try {
+    if (!latest) {
+      issue.textContent = "No saved forecasts yet.";
+      return;
+    }
+    const cycle = latest;
+    const run = encodeURIComponent(cycle.run_id);
+    const query = new URLSearchParams({overview_run:cycle.run_id, sample:cycle.sample_id, model:cycle.model});
+    const [product] = await api("/v1/map-products?" + query, {signal:request.signal});
+    if (request.signal.aborted) return;
+    if (!product || product.run_id !== cycle.run_id || product.sample !== cycle.sample_id || product.model_id !== cycle.model) {
+      clearOverviewMap();
+      issue.textContent = "No visualization for " + (cycle.model_name || cycle.model) + " at this issue time. Check the visualization settings for this run.";
+      return;
+    }
+    if (overviewCycle?.forecast === product.forecast) return;
+    const viewer = await import("/console/map-module.js");
+    if (request.signal.aborted) return;
+    disposeOverview?.();
+    host.hidden = false;
+    disposeOverview = viewer.mountVisualization(host, new URL(product.forecast, location.href).href);
+    const style = document.createElement("style");
+    style.textContent = `
+      :host .workspace { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr); }
+      :host .map-column { grid-area:1/1; }
+      :host .toolbar, :host .sidebar, :host .time-caption {display:none;}
+      :host .timeline {padding:10px;}
+    `;
+    host.shadowRoot.append(style);
+    overviewCycle = product;
+    issue.textContent = product.model + " · Issued " + cycle.init_time.replace("T", " ").replace(/Z$/, " UTC");
+    link.href = "#visualization/run/" + run;
+    link.hidden = false;
+  } catch (error) {
+    if (request.signal.aborted) return;
+    clearOverviewMap();
+    issue.textContent = "Could not load the forecast visualization. " + error.message;
+  } finally {
+    if (overviewRequest === request) overviewRequest = undefined;
+  }
+}
+
 function paintDesktopLatest(product) {
   const link = $("latest-product-link");
   link.hidden = !product?.run_id;
-  if (link.hidden) link.removeAttribute("href");
-  else link.href = "#visualization/run/" + encodeURIComponent(product.run_id);
-  const valid = product?.valid_time;
-  $("latest-product-hint").textContent = valid
-    ? product.model + " · valid " + valid.replace("T", " ").replace(/Z$/, " UTC")
-    : "No saved forecast product with a recorded valid time.";
+  const hint = $("latest-product-hint");
+  if (link.hidden) {
+    link.removeAttribute("href");
+    hint.textContent = "No saved forecasts yet.";
+    return;
+  }
+  link.href = "#history/run/" + encodeURIComponent(product.run_id);
+  link.textContent = "View run";
+  const created = product.run_id.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})/);
+  const dataset = orderOptions?.data.find(d => d.id === product.data_id)?.name || product.data_id;
+  const lines = [[product.model_name || product.model, dataset].filter(Boolean).join(" · ")];
+  if (created) lines.push("Run " + created[1]+"-"+created[2]+"-"+created[3]+" "+created[4]+":"+created[5]+" UTC");
+  if (product.init_time && !product.init_time.startsWith("0001")) lines.push("Issued " + formatTime(product.init_time));
+  const first = formatTime(product.first_time), last = formatTime(product.valid_time);
+  lines.push("Valid " + (first === last ? last : first.slice(0,10) === last.slice(0,10) ? first.slice(0,16)+"–"+last.slice(11) : first+" – "+last));
+  hint.textContent = lines.join("\n");
 }
 
 function paintDesktopModelFilter(data) {
@@ -350,19 +663,52 @@ function forecastID() {
   return "forecast-" + new Date().toISOString().slice(0, 10) + "-" + crypto.randomUUID().slice(0, 8);
 }
 
+function domainLabel() {
+  if (!$("domain-conflict").hidden) return "Custom domain incompatible · Review size";
+  const size = $("domain-width").disabled ? "384 × 384" : [$("domain-width").value, $("domain-height").value].join(" × ");
+  return $("order-lon").value + "°E, " + $("order-lat").value + "°N · " + size + " km";
+}
+
 function syncDesktopForecastSummary() {
   if (!desktopMode) return;
   const data = orderOptions?.data.find(item => item.id === $("order-data").value);
   const windows = checked("sample-start");
   const models = checked("inference-models");
+  const directEcho = data?.id === "cma_radar" && models.length === 1 && models[0] === "irene";
+  $("domain-settings").hidden = !directEcho;
+  const [w,h] = ["width","height"].map(k => {
+    const input = $("domain-" + k);
+    input.disabled = !directEcho;
+    input.required = directEcho;
+    return Number(input.value);
+  });
+  $("domain-conflict").hidden = !data?.region || directEcho || !models.length || (w === 384 && h === 384);
+  if (data?.region) {
+    $("region-hint").textContent = "Centre within 76–132°E, 15–51°N. " + (directEcho ?
+      "The entire domain needs radar coverage." : "Fixed at 384 × 384 km. Select IRENE alone to customise the domain.");
+  }
+  if (directEcho) {
+    const valid = [w,h].every(n => n >= 128 && n <= 1024 && n % 32 === 0);
+    const shape = $("domain-shape");
+    shape.style.visibility = valid ? "visible" : "hidden";
+    if (valid) {
+      shape.style.width = 100*w/Math.max(w,h) + "%";
+      shape.style.height = 100*h/Math.max(w,h) + "%";
+    }
+    $("domain-info").textContent = valid ? w+" × "+h+" cells · 1 km grid · "+(w*h).toLocaleString("en-US")+" cells per frame" : "Choose dimensions in 32 km steps.";
+  }
+  for (const key of ["width", "height", "target_frames"]) {
+    const field = $("fixed-" + key);
+    if (field && data) field.value = directEcho ? (key === "target_frames" ? 10 : key === "width" ? w : h) : data.fixed[key];
+  }
   const modelNames = models.map(id => data?.models.find(model => model.id === id)?.name || id);
-  const region = data?.region ? $("order-lon").value + "°E, " + $("order-lat").value + "°N" : "";
+  const region = data?.region ? domainLabel() : "";
   $("desktop-run-summary").textContent = [
     data?.name, $("order-event").value,
     windows.length ? windows.length + (windows.length === 1 ? " window" : " windows") : "Choose a window",
     modelNames.length ? modelNames.join(", ") : "Choose a model", region
   ].filter(Boolean).join(" · ");
-  paintWorkflowTopology(data, windows, modelNames);
+  paintWorkflowTopology(data, windows);
 }
 
 function paintForecastFolder(path) {
@@ -464,25 +810,26 @@ function modelControls(dataId, id, name) {
 }
 
 function paintModelStates() {
+  filterModelCards();
   for (const row of document.querySelectorAll("[data-model-key]")) {
     const key = row.dataset.modelKey;
     const item = desktopModelStates.get(key);
     const active = desktopModelPending.has(key);
     const [badge, action, message] = [row.querySelector(".model-badge"), row.querySelector("button"), row.querySelector("p")];
-    const state = active ? "preparing" : item?.state || "unknown";
-    const labels = { unknown: "Status unknown", unavailable: "Docker unavailable", installable: "Available to install",
+    const state = active ? "preparing" : desktopModelStatusPromise ? "checking" : item?.state || "unknown";
+    const labels = { checking: "Checking…", unknown: "Status unknown", unavailable: "Docker unavailable", installable: "Available to install",
       preparing: "Preparing…", ready: "Ready", needs_weights: "Weight file needed" };
     badge.textContent = labels[state];
     badge.className = "badge model-badge badge--" + (state === "ready" ? "success" : state === "needs_weights" ? "warning" : "neutral");
     action.hidden = !["installable", "needs_weights"].includes(state);
     action.disabled = desktopModelPending.size > 0 || (state === "installable" && dockerReady === false);
     action.textContent = state === "needs_weights" ? "Import weight…" : "Prepare model";
-    message.textContent = item?.message || "";
+    message.textContent = item?.message || (state === "installable" ? "Model image missing. Prepare it before running." : "");
     message.hidden = !message.textContent || (state === "preparing" && !item?.message);
   }
-  const total = orderOptions?.data.reduce((count, data) => count + data.models.length, 0);
+  const total = orderOptions && new Set(orderOptions.data.flatMap(d => d.models.map(m => m.id))).size;
   if (total !== undefined) {
-    const ready = [...desktopModelStates.values()].filter(item => item.state === "ready").length;
+    const ready = new Set([...desktopModelStates.values()].filter(item => item.state === "ready").map(item => item.id)).size;
     $("desktop-model-count").textContent = desktopModelStates.size ? ready + " ready / " + total + " in catalog" : total + " in catalog";
   }
 }
@@ -490,6 +837,7 @@ function paintModelStates() {
 function loadDesktopModelStatus() {
   if (desktopModelStatusPromise) return desktopModelStatusPromise;
   desktopModelStatusPromise = api("/v1/models/status", { signal: AbortSignal.timeout(15000) }).then(response => {
+    $("model-hub-status").textContent = "";
     desktopModelStates.clear();
     for (const model of response.models || []) desktopModelStates.set(modelKey(model.data_id, model.id), model);
   }).catch(cause => {
@@ -499,47 +847,162 @@ function loadDesktopModelStatus() {
     desktopModelStatusPromise = null;
     paintModelStates();
   });
+  paintModelStates();
   return desktopModelStatusPromise;
 }
 
+let hubView = "all";
+const hubSelection = new Map();
+
 function renderModelCatalog() {
   if (!orderOptions) return;
-  $("model-hub-title").textContent = "Models by data source";
-  $("model-hub-help").textContent = "Prepare models for local use, or open one in a new forecast.";
+  const source = $("hub-source");
+  const previous = source.value;
+  source.replaceChildren(new Option("All data sources",""), ...orderOptions.data.map(d => new Option(d.name || d.id,d.id)));
+  source.value = [...source.options].some(o => o.value === previous) ? previous : "";
+  for (const tab of $("hub-tabs").children) tab.onclick = () => {
+    hubView = tab.value;
+    if (hubView === "compatible" && !source.value) source.selectedIndex = 1;
+    if (hubView === "installed") $("hub-state").value = "";
+    filterModelCards();
+  };
+  source.onchange = () => {
+    if (!source.value && hubView === "compatible") hubView = "all";
+    filterModelCards();
+  };
+  $("hub-task").onchange = $("hub-state").onchange = filterModelCards;
+  $("hub-check").onclick = async () => {
+    $("hub-check").disabled = true;
+    $("model-hub-status").textContent = "Checking Docker images and weights…";
+    await loadDesktopModelStatus();
+    $("hub-check").disabled = false;
+  };
+  $("hub-close").onclick = () => $("hub-dialog").close();
+  const catalog = new Map();
+  for (const data of orderOptions.data) for (const model of data.models) {
+    if (!catalog.has(model.id)) catalog.set(model.id, []);
+    catalog.get(model.id).push({data,model});
+  }
   const groups = [];
-  for (const data of orderOptions.data) {
-    if (!data.models.length) continue;
-    const group = el("section");
+  for (const [id,routes] of catalog) {
+    routes.sort((a,b) => Number(Boolean(a.model.profile))-Number(Boolean(b.model.profile)));
+    const group = el("article");
     group.className = "catalog-group";
-    group.append(el("h3", data.name || data.id));
-    for (const model of data.models) {
-      const row = modelControls(data.id, model.id, model.name || model.id);
-      const configure = el("button", "Use in forecast");
-      configure.type = "button";
-      configure.className = "secondary table-button";
-      configure.addEventListener("click", () => configureDesktopModel(data, model));
-      row.querySelector("p").before(configure);
-      group.append(row);
+    group.dataset.id = id;
+    const name = routes[0].model.name || id;
+    group.append(el("h3",id === "pysteps_lk" ? "pySTEPS LK" : name.split(" · ")[0]));
+    const picker = el("select");
+    picker.setAttribute("aria-label","Data source for " + name);
+    picker.onchange = () => {hubSelection.set(id,picker.value); filterModelCards();};
+    group.append(picker);
+    for (const {model,data} of routes) {
+      picker.add(new Option(data.name || data.id,data.id));
+      group.append(hubRoute(data,model));
     }
     groups.push(group);
   }
-  for (const model of orderOptions.desktop_unavailable_models || []) {
-    const group = el("section");
-    group.className = "catalog-group";
-    group.append(el("h3", model.dataset));
-    const row = el("div");
-    row.className = "model-line";
-    const badge = el("span", "Workflow unavailable");
-    badge.className = "badge badge--warning model-badge";
-    const reason = el("p", model.reason);
-    reason.className = "muted";
-    row.append(el("strong", model.name), badge, reason);
-    group.append(row);
-    groups.push(group);
-  }
-  $("model-hub-status").textContent = groups.length ? "" : "No compatible models are available.";
+  $("model-hub-status").textContent = "";
   $("model-catalog").replaceChildren(...groups);
   paintModelStates();
+}
+
+function hubField(parent,label,value) {
+  const item = el("div");
+  item.className = "history-field";
+  item.append(el("span",label),el("b",value));
+  parent.append(item);
+}
+
+function hubRoute(data,model) {
+  const route = el("section");
+  route.className = "hub-route";
+  route.dataset.source = data.id;
+  const product = model.products?.[0];
+  const maturity = product?.maturity || (model.profile ? "Experimental" : "Not assessed");
+  const blocked = /research|planned|proposed|retired/i.test(maturity);
+  const versions = product?.versions?.map(v=>v.id).join(", ");
+  const fixed = data.fixed;
+  const unit = data.verification?.unit || "";
+  const leads = model.profile === "cma-irene-v1" ? 10 : fixed.target_frames;
+  const task = model.id === "pysteps_lk" ? "Extrapolation" : "Precipitation nowcast";
+  route.dataset.task = task;
+  const type = el("div",task + " · " + (model.profile ? "Experimental adapter" : "Adapter present"));
+  type.className = "hub-type";
+  route.append(type);
+  hubField(route,"Input window",fixed.context_frames+" frames · "+fixed.cadence_minutes+" min · "+unit);
+  hubField(route,"Output",leads+" leads · "+leads*fixed.cadence_minutes+" min · "+unit);
+  hubField(route,"Source",product?.provider || "Local runtime");
+  hubField(route,"Atlas versions",versions || "Unlisted");
+  hubField(route,"Maturity",maturity);
+  const controls = modelControls(data.id,model.id);
+  const details = el("button","Details");
+  details.className = "secondary";
+  details.onclick = () => {
+    $("hub-detail-title").textContent = model.name || model.id;
+    const content = $("hub-detail");
+    content.replaceChildren(el("p",model.notice || product?.description || "No validation evidence supplied."));
+    hubField(content,"Data source",data.name);
+    hubField(content,"Product",product?.id || model.id);
+    hubField(content,"Image",model.image);
+    hubField(content,"Weights",model.weight_status === "not_required" ? "Not required" : (model.embedded ? "Embedded · " : "") + (model.weight_file || "Not specified"));
+    if (model.weight_sha256) hubField(content,"Expected SHA-256",model.weight_sha256);
+    for (const v of product?.versions || []) {
+      content.append(el("h3","Atlas · "+v.id));
+      hubField(content,"Upstream revision",v.revision || "Unknown");
+      hubField(content,"Licence",v.metadata.license || "Not declared");
+      hubField(content,"GPU count",String(v.metadata.resources.gpu ?? "Unspecified"));
+      if (v.metadata.input) hubField(content,"Model input",v.metadata.input);
+      if (v.metadata.horizon) hubField(content,"Horizon",v.metadata.horizon);
+    }
+    if (!versions) content.append(el("p","No Atlas version, licence or GPU requirement confirmed."));
+    content.append(el("p","Atlas versions describe catalogue records. Check the image tag and weight digest for runtime identity. GPU availability is not checked here."));
+    $("hub-dialog").showModal();
+    $("hub-dialog").scrollTop = 0;
+  };
+  const use = el("button","Use in forecast");
+  use.className = "primary";
+  use.onclick = () => configureDesktopModel(data,model);
+  const actions = el("div");
+  actions.className = "history-actions";
+  actions.append(details);
+  if (!blocked) actions.append(use);
+  if (model.notice) route.append(el("small",model.notice));
+  if (blocked) route.append(el("p","Unavailable for forecasts at this maturity level."));
+  else route.append(controls);
+  route.append(actions);
+  return route;
+}
+
+function filterModelCards() {
+  const catalog = $("model-catalog");
+  if (!catalog?.children.length) return;
+  $("hub-check").disabled = !!desktopModelStatusPromise || desktopModelPending.size > 0;
+  const source = $("hub-source").value, task = $("hub-task").value;
+  $("hub-state").disabled = hubView === "installed";
+  const state = hubView === "installed" ? "ready" : $("hub-state").value;
+  for (const tab of $("hub-tabs").children) tab.setAttribute("aria-pressed",String(tab.value === hubView));
+  let shown = 0;
+  for (const group of catalog.children) {
+    const picker = group.querySelector("select");
+    const id = group.dataset.id;
+    const routes = [...group.querySelectorAll(".hub-route")];
+    const valid = routes.filter((route,i) => {
+      const dataId = route.dataset.source;
+      const key = modelKey(dataId,id);
+      const local = desktopModelPending.has(key) ? "preparing" : desktopModelStates.get(key)?.state || "unknown";
+      const match = (!source || dataId === source) && (!task || task === route.dataset.task) && (!state || local === state);
+      picker.options[i].disabled = !match;
+      return match;
+    });
+    group.hidden = !valid.length;
+    if (group.hidden) continue;
+    shown++;
+    const active = valid.find(r=>r.dataset.source === hubSelection.get(id)) || valid[0];
+    picker.value = active.dataset.source;
+    picker.disabled = valid.length < 2;
+    for (const r of routes) r.hidden = r !== active;
+  }
+  $("hub-count").textContent = desktopModelStatusPromise && !shown ? "Checking local resources…" : shown ? shown+" of "+catalog.children.length+" models" : "No matching model. Check the selected data source, task and resource status.";
 }
 
 function showDesktopForecastModels(data, selected) {
@@ -549,6 +1012,7 @@ function showDesktopForecastModels(data, selected) {
     const line = modelControls(data.id, model.id);
     const label = choices.find(input => input.value === model.id)?.closest(".check-field");
     if (label) line.prepend(label);
+    if (model.notice) line.append(el("p", model.notice));
     return line;
   }));
   $("forecast-compare-control").hidden = data.models.length < 2;
@@ -708,7 +1172,7 @@ async function loadDesktopCycles(page) {
     }));
     select.disabled = !chosen;
     if (!chosen) {
-      status.textContent = view === "map" ? "No saved forecast maps are available." :
+      status.textContent = view === "map" ? "No saved forecast visualizations are available." :
         "No saved verification is available. Open Runs and use Configure diagnostics on a run with stored forecasts to generate metrics.";
       $("run-inspector").hidden = true;
       return;
@@ -730,9 +1194,37 @@ async function loadDesktopCycles(page) {
 const desktopMetricJobs = new Map();
 let desktopMetricParametersRun = "";
 
+function needsObservations(run) {
+  return Boolean(run.observations?.context && !run.observations.target && run.sample?.init_time &&
+    Object.keys(run.forecasts || {}).length && !run.diagnostics?.some(d =>
+      d.kind === "verification" && ["succeeded", "partial"].includes(d.status)));
+}
+
+async function showVerificationWait(run, status) {
+  const times = Object.values(run.forecasts).flatMap(f => f.times || []).sort();
+  const note = document.createElement("strong");
+  note.textContent = "Verification needs matching observations" +
+    (times.length ? " from " + formatTime(times[0]) + " through " + formatTime(times.at(-1)) : "") + ". ";
+  status.replaceChildren(note);
+  try {
+    const {triggers} = await api("/v1/triggers");
+    if (!status.contains(note)) return;
+    const trigger = triggers?.find(t => t.pending_checks?.some(c => c.run === run.id));
+    if (trigger) {
+      const link = document.createElement("a");
+      link.href = "#triggers";
+      link.textContent = "View Automation";
+      status.append(trigger.enabled ? "Queued for automatic verification when all scans arrive. " :
+        "Automatic verification is paused. ", trigger.verification_error || "", " ", link);
+    } else status.append("No automatic verification is queued for this run.");
+  } catch {
+    if (status.contains(note)) status.append("Could not check the automation queue.");
+  }
+}
+
 function paintDesktopMetricControls(run) {
   const controls = $("desktop-metric-controls");
-  controls.hidden = currentPage !== "verification";
+  controls.hidden = currentPage !== "verification" || needsObservations(run);
   if (controls.hidden) return;
   const button = $("desktop-calculate-metrics");
   const status = $("desktop-metric-status");
@@ -900,9 +1392,13 @@ function paintDesktopResult() {
   const cycle = isDesktopCyclePage(currentPage) ? desktopCycle : null;
   const diagnosticKind = resultView === "metrics" ? "verification" : "visualization";
   const ready = (resultView !== "metrics" || !cycle || cycle.has_metrics) && (run.diagnostics || []).some(item => item?.kind === diagnosticKind && ["succeeded", "partial"].includes(item.status));
+  if (!runInFlight && resultView === "metrics" && needsObservations(run)) {
+    void showVerificationWait(run, status);
+    return;
+  }
   if ((!report && !cycle) || !ready) {
     status.textContent = runInFlight ? "This result will appear when processing finishes." :
-      resultView === "metrics" ? "Metrics have not been calculated for this issue time." : "No map is available for this run.";
+      resultView === "metrics" ? "Metrics have not been calculated for this issue time." : "No visualization is available for this run.";
     $("desktop-result-diagnostics").hidden = currentPage === "verification" || runInFlight || !Object.keys(run.forecasts || {}).length || !run.order;
     return;
   }
@@ -926,4 +1422,453 @@ function paintDesktopResult() {
     frame.hidden = true;
     status.textContent = "The result viewer did not load. Open it in a separate window to see the error.";
   }
+}
+
+let focusedHistoryRun = "", historyLogRequest = 0;
+function initRunsBoard() {
+  $("history-tools").append(document.querySelector("#runs .run-filter"), $("phase-run-filters"));
+  $("history-list").append($("runs-prev").parentElement);
+  for (const option of $("phase-run-status").options) {
+    const button = el("button", option.value ? option.textContent : "All runs");
+    button.value = option.value;
+    button.onclick = () => {
+      $("phase-run-status").value = option.value;
+      $("phase-run-status").dispatchEvent(new Event("change"));
+    };
+    $("history-tabs").append(button);
+  }
+  setInterval(() => {
+    if (!document.hidden && currentPage === "history" && !selectedRunId && !landing && !repeatBusy) void loadRuns();
+  }, 15000);
+}
+
+function historyDuration(run) {
+  const job = run.job || {};
+  const end = run.status === "running" ? Date.now() : Date.parse(job.updated_at);
+  const seconds = Math.floor((end - Date.parse(job.created_at))/1000);
+  if (!(seconds >= 0) || run.status === "queued") return "—";
+  return [Math.floor(seconds/3600), Math.floor(seconds/60)%60, seconds%60].slice(seconds >= 3600 ? 0 : 1)
+    .map(n => String(n).padStart(2,"0")).join(":");
+}
+
+function historyWorkflow(run) {
+  return run.order?.order_id || run.job?.request?.order_id || "—";
+}
+
+function paintRunsBoard(page) {
+  const runs = page.runs || [];
+  const table = $("history-body");
+  const focus = table.contains(document.activeElement);
+  table.replaceChildren();
+  for (const button of $("history-tabs").children)
+    button.setAttribute("aria-pressed", String(button.value === $("phase-run-status").value));
+  const counts = page.counts || {};
+  const bar = el("div");
+  bar.className = "history-bar";
+  const labels = [];
+  for (const [status,count] of Object.entries(counts)) {
+    const segment = el("span");
+    segment.className = "segment-" + status;
+    segment.style.flexGrow = String(count);
+    bar.append(segment);
+    labels.push(count + " " + status);
+  }
+  $("history-summary").replaceChildren(el("strong", page.total + (page.total === 1 ? " run" : " runs")), bar, el("div", labels.join(" · ") || "No matching runs"));
+  $("history-none").hidden = !!runs.length;
+  if (!runs.length) {
+    ++historyLogRequest;
+    $("history-info").textContent = "No run selected.";
+    $("history-products").textContent = "";
+    $("history-tail").textContent = "No logs to display.";
+    return;
+  }
+  function select(run) {
+    focusedHistoryRun = run.id;
+    for (const row of table.rows) row.querySelector("button").setAttribute("aria-pressed",String(row.dataset.id === run.id));
+    showHistoryRun(run);
+  }
+  for (const run of runs) {
+    const row = table.insertRow();
+    row.dataset.id = run.id;
+    const button = el("button", run.id.slice(-8));
+    button.title = run.id;
+    button.setAttribute("aria-label","Inspect run " + run.id);
+    row.onclick = () => select(run);
+    const workflow = cell(historyWorkflow(run));
+    workflow.title = historyWorkflow(run);
+    const start = cell(run.job?.created_at ? runHistoryTime(run.job.created_at) : "—");
+    row.append(cell(button), workflow, start, cell(statusBadge(run.status)), cell(historyDuration(run)));
+  }
+  select(runs.find(r => r.id === focusedHistoryRun) || runs[0]);
+  if (focus) table.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
+}
+
+async function showHistoryRun(run) {
+  const info = $("history-info"), job = run.job || {};
+  const path = "#history/run/" + encodeURIComponent(run.id);
+  const link = (text, suffix = "") => {
+    const a = el("a", text);
+    a.href = path + suffix;
+    a.className = "secondary";
+    return a;
+  };
+  info.replaceChildren(statusBadge(run.status));
+  function field(key,value) {
+    const row = el("div");
+    row.className = "history-field";
+    row.append(el("span",key),el("b",value));
+    info.append(row);
+  }
+  field("Run ID", run.id);
+  field("Workflow", historyWorkflow(run));
+  field("Initial time", run.sample?.init_time ? formatTime(run.sample.init_time) : "—");
+  field("Models", (run.order?.models || job.request?.models || Object.keys(run.forecasts || {})).join(", ") || "—");
+  field("Elapsed", historyDuration(run));
+  info.append(el("h3","Execution stages"));
+  const stage = job.stage;
+  if (stage && stage !== "finished") field("Reported stage", humanStage(stage));
+  if (job.preflight?.length) field("Preflight",job.preflight.every(c => c.ok) ? "Passed" : "Check details");
+  if (run.observations?.context) field("Read observations","Available");
+  field("Inference",run.inference_status || "Unknown");
+  field("Diagnostics",(run.diagnostics_status || "Unknown").replaceAll("_"," "));
+  if (job.error && run.status !== "succeeded") info.append(noteBlock((run.diagnostics_status === "failed" ? "Diagnostics" : humanStage(stage)) + ": " + job.error));
+  const actions = el("div");
+  actions.className = "history-actions";
+  const products = Object.keys(run.forecasts || {}).filter(key => run.forecasts[key] != null);
+  const output = link(products.length ? "Open outputs" : "Run details", products.length ? "/map" : "");
+  output.className = "primary";
+  const repeat = el("button","Rerun");
+  repeat.className = "secondary";
+  repeat.disabled = repeatBusy || !job.request?.order_id || ["running","queued"].includes(run.status);
+  if (repeat.disabled) repeat.title = "Requires a finished run with a saved workflow.";
+  repeat.onclick = async () => {
+    repeat.disabled = true;
+    try { await repeatInference(run.id); } finally { repeat.disabled = false; }
+  };
+  actions.append(output,link("View logs","/logs"),repeat);
+  info.append(actions);
+  $("history-products").textContent = products.length ? "Forecasts · " + products.join(", ") : "No saved forecasts";
+  const request = ++historyLogRequest;
+  const tail = $("history-tail");
+  tail.textContent = "Loading logs…";
+  try {
+    const result = await api("/v1/jobs/" + encodeURIComponent(run.id) + "/log", {signal:AbortSignal.timeout(8000)});
+    if (request === historyLogRequest) tail.textContent = result.tail?.replace(/\x1b\[[0-9;]*[A-Za-z]/g,"").trim().split("\n").slice(-5).join("\n") || "No execution log available.";
+  } catch (error) {
+    if (request === historyLogRequest) tail.textContent = "Could not load logs: " + error.message;
+  }
+}
+
+let sourceTab = "configured";
+const sourceReports = new Map();
+function sourceMeta(data) {
+  const dpc = data.id === "dpc_sri_geotiff";
+  const variables = data.channels?.variables?.map(v => [v.id,v.units].filter(Boolean).join(" / ")).join(", ");
+  const cadence = data.native_cadence_minutes || (dpc ? 5 : null);
+  return {
+    variable: variables || (dpc ? "SRI / mm/h" : data.instrument || "Not specified"),
+    cadence: cadence ? cadence + " min" : "Not specified",
+    formats: data.formats?.join(" / ").toUpperCase() || (dpc ? "GeoTIFF" : "Not specified")
+  };
+}
+
+function initSourceBoard() {
+  for (const button of $("source-tabs").children) button.onclick = () => {
+    sourceTab = button.value;
+    paintSources();
+    if (button.value === "quality") {
+      if (!$("source-scan").disabled) void scanSource();
+      $("source-quality").scrollIntoView({block:"center"});
+    }
+  };
+  $("source-add").onclick = () => {
+    sourceTab = "readers";
+    paintSources();
+    $("source-picker").showModal();
+  };
+  $("source-pick").onclick = () => {
+    const id = $("source-reader").value;
+    $("source-picker").close();
+    selectSource(id);
+    $("folder-"+id).elements.browse.click();
+  };
+  $("source-cancel").onclick = () => $("source-picker").close();
+  $("source-refresh").onclick = loadSettings;
+  $("source-scan").onclick = scanSource;
+}
+
+function sourceRoute() {
+  const active = currentPage === "data";
+  $("source-board").hidden = !active;
+  (active ? $("source-editor") : document.querySelector("#data-settings-fields .folder-browser")).append($("dataset-rows"));
+  if (active) paintSources();
+}
+
+function selectSource(id) {
+  const button = [...$("dataset-list").children].find(item => item.value === id);
+  if (!button) return;
+  button.onclick();
+  paintSources();
+}
+
+function paintSources() {
+  if (currentPage !== "data" || !settingsCache) return;
+  const datasets = settingsCache.datasets || [];
+  const roots = settingsCache.data_roots || {};
+  const configured = datasets.filter(d => roots[d.id] || $("folder-"+d.id)?.hasAttribute("data-dirty"));
+  if (!configured.length) sourceTab = "readers";
+  const items = sourceTab === "readers" ? datasets : configured;
+  const selected = $("dataset-list").querySelector('[aria-pressed=true]')?.value;
+  const data = items.find(d => d.id === selected) || items[0];
+  if (!data) { $("source-body").replaceChildren(); $("source-add").disabled = true; return; }
+  if (selected !== data.id) return selectSource(data.id);
+  for (const button of $("source-tabs").children) button.setAttribute("aria-pressed", String(sourceTab === button.value));
+  if (!$("source-picker").open) $("source-reader").replaceChildren(...datasets.map(d => new Option(d.title || d.id,d.id)));
+  if (!$("source-picker").open) $("source-reader").value = data.id;
+  $("source-body").replaceChildren();
+  for (const item of items) {
+    const row = $("source-body").insertRow();
+    const meta = sourceMeta(item);
+    const button = el("button",item.title || item.id);
+    button.setAttribute("aria-pressed",String(data.id === item.id));
+    row.onclick = () => selectSource(item.id);
+    const dirty = $("folder-"+item.id).hasAttribute("data-dirty");
+    const state = el("span",dirty ? "Unsaved" : roots[item.id] ? "Configured" : "Reader only");
+    state.className = "badge " + (dirty ? "badge--warning" : roots[item.id] ? "badge--success" : "badge--neutral");
+    row.append(cell(button),cell(meta.variable),cell(meta.cadence),cell(state));
+  }
+  $("source-list-title").textContent = sourceTab === "readers" ? "Available readers" : "Data sources";
+  const meta = sourceMeta(data);
+  const panel = $("folder-"+data.id);
+  const saved = roots[data.id] && !panel.hasAttribute("data-dirty");
+  $("source-editor-title").textContent = (data.title || data.id) + " · details";
+  $("source-meta").replaceChildren();
+  for (const [label,value] of [["Format",meta.formats],["Variable",meta.variable],["Cadence",meta.cadence],["Data scope","Local files · live feed unverified"]]) sourceField("source-meta",label,value);
+  $("source-scan").disabled = !saved || !!sourceReports.get(data.id)?.busy;
+  $("source-hint").textContent = !saved ? "Choose and save a folder before scanning or testing. Saving replaces this reader’s previous folder." :
+    data.id === "dpc_sri_geotiff" ? "Check forecast windows with Docker. This checks timestamps only." : "Test reader mounts the folder read-only in Docker. First use may build an image and take up to 3 minutes.";
+  const report = saved && sourceReports.get(data.id);
+  const current = $("source-current");
+  current.replaceChildren(el("b","Saved folder"),code(roots[data.id] || "No folder configured"));
+  if (report?.last) current.append(el("span","Latest observation · " + formatTime(report.last)));
+  showSourceReport(report,data.id);
+}
+
+function sourceField(id,label,value) {
+  const row = el("div");
+  row.className = "history-field";
+  row.append(el("span",label),el("b",String(value)));
+  $(id).append(row);
+}
+
+async function scanSource() {
+  const id = $("dataset-list").querySelector('[aria-pressed=true]')?.value;
+  if (!id || !settingsCache?.data_roots?.[id]) return;
+  const report = {busy:true};
+  sourceReports.set(id,report);
+  paintSources();
+  try {
+    Object.assign(report,await api("/v1/datasets/"+encodeURIComponent(id)+"/scan",{method:"POST",signal:AbortSignal.timeout(60000)}));
+  } catch (error) { report.error = error.message; }
+  finally {report.busy = false; paintSources();}
+}
+
+function showSourceReport(report,id) {
+  const preview = $("source-preview"), quality = $("source-checks");
+  preview.replaceChildren(); quality.replaceChildren();
+  if (!report || report.busy || report.error) {
+    preview.textContent = report?.busy ? "Scanning folder…" : "No sample loaded.";
+    quality.textContent = report?.error || (report?.busy ? "Checking file timestamps…" : "Scan a saved folder to check availability.");
+    return;
+  }
+  const {grid,frames,expected} = report;
+  if (grid) {
+    const canvas = el("canvas");
+    canvas.width = grid.width; canvas.height = grid.height;
+    canvas.setAttribute("aria-label","Latest CREF reflectivity · north up");
+    const ctx = canvas.getContext("2d"), pixels = atob(grid.pixels);
+    const colors = ["#dae7ef","#edf5fa","#91d7ff","#3996df","#19b670","#08773f","#f4cd34","#fa8131","#ce3541","#8a309e"];
+    for (let i=0;i<pixels.length;i++) {
+      const v = pixels.charCodeAt(i);
+      ctx.fillStyle = colors[v ? Math.min(9,1+Math.floor((v-1)/10)) : 0];
+      ctx.fillRect(i%grid.width,Math.floor(i/grid.width),1,1);
+    }
+    const key = el("div"); key.className="source-key";
+    colors.slice(1).forEach((color,index) => {
+      const tick = el("span",String(index*10));tick.style.borderTop="6px solid "+color;key.append(tick);
+    });
+    preview.append(canvas,key,el("small","Block maximum · dBZ · north up · grey indicates negative or flagged cells"),el("div",report.sample));
+  } else preview.textContent = report.warning || "Raster preview requires a timestamped CMA CREF BIN file.";
+  if (expected) {
+    const meter = el("progress"); meter.max=expected;meter.value=frames;
+    quality.append(el("b","Timestamp coverage · "+frames+" / "+expected+" ("+(100*frames/expected).toFixed(1)+"%)"),meter);
+  }
+  sourceField("source-checks","Files scanned",report.files);
+  if (frames) {
+    sourceField("source-checks","First observation",formatTime(report.first));
+    sourceField("source-checks","Latest observation",formatTime(report.last));
+    sourceField("source-checks","Missing frames",expected ? expected-frames : "Irregular cadence");
+    sourceField("source-checks","Duplicate timestamps",report.duplicates);
+    sourceField("source-checks","Invalid timestamps",report.invalid);
+    if (grid) sourceField("source-checks","Decoded grid",grid.cols+" × "+grid.rows);
+    quality.append(el("small","Based on filenames between first and last observations. Coverage does not establish file readability."));
+  } else quality.append(el("p",["cma_radar","dpc_sri_geotiff"].includes(id) ? "No matching BIN or SRI timestamps found." : "Timestamp checks are unavailable for this reader. Use Test reader to inspect a sample."));
+}
+
+let displaySettings = {time:"UTC",theme:"light"};
+let hostGPU = "Not checked", settingsOnline = false, displayDirty = false;
+function applyDisplaySettings() {
+  $("pref-time").value = displaySettings.time;
+  $("pref-theme").value = displaySettings.theme;
+  document.body.toggleAttribute("data-contrast",displaySettings.theme === "contrast");
+  $("history-list").querySelectorAll("th")[2].textContent = displaySettings.time === "local" ? "Start (local)" : "Start (UTC)";
+  displayDirty = false;
+}
+function runHistoryTime(value) {
+  if (displaySettings.time !== "local") return formatTime(value);
+  return new Date(value).toLocaleString("en-GB",{year:"numeric",month:"short",day:"2-digit",hour:"2-digit",minute:"2-digit",timeZoneName:"short"});
+}
+function preferencesMessage(text,error=false) {
+  $("pref-message").textContent = text;
+  $("pref-message").dataset.error = String(error);
+}
+function settingsLoaded(config) {
+  $("pref-weights").value = config.weight_source || "";
+  $("pref-clear").disabled = !config.weight_source;
+  $("pref-save").disabled = false;
+  $("pref-choose").disabled = false;
+  paintPreferences();
+}
+function paintPreferences() {
+  const s = settingsOnline ? lastStatus : null;
+  const health = $("pref-health");
+  health.replaceChildren();
+  hubField(health,"Handler",s?.handler_state || (lifecycle === "stopped" ? "Stopped" : "Unavailable"));
+  hubField(health,"Docker engine",s ? (s.docker?.ok ? "Ready" : "Not ready") : "Unknown");
+  hubField(health,"Host GPU",hostGPU);
+  hubField(health,"Compute", "Model dependent · container GPU untested");
+  hubField(health,"Active jobs",String(s?.active_jobs ?? "Unknown"));
+  hubField(health,"Execution","Local · network needed for downloads");
+  $("pref-recovery").textContent = !s ? "Reconnect with Refresh or relaunch Desktop to start the local Handler." :
+    !s.docker?.ok ? "Start Docker Desktop, then run the system check again." :
+    s.resources_error ? "Resource configuration failed. Inspect Handler controls below." : "Handler and Docker are reachable. Use Workflow readiness checks for individual models.";
+  const paths = $("pref-paths");
+  paths.replaceChildren();
+  for (const [label,key] of [["Workflows","orders"],["Model cache","artifacts"],["Outputs & logs","runs"]])
+    hubField(paths,label,lastStatus?.paths?.[key] || "Unavailable");
+  const n = Object.values(settingsCache?.data_roots || {}).filter(Boolean).length;
+  hubField(paths,"Observation folders",settingsCache ? String(n) : "Unknown");
+  const build = $("pref-build");
+  build.replaceChildren();
+  hubField(build,"Desktop UI",lastStatus?.desktop_ui || "Unknown");
+  hubField(build,"Handler version",lastStatus?.version || "Unknown");
+}
+
+async function savePreferences() {
+  if (settingsBusy) return;
+  const button = $("pref-save");
+  button.disabled = true;
+  settingsBusy = true;
+  $("image-settings-fields").disabled = true;
+  $("pref-choose").disabled = $("pref-clear").disabled = true;
+  try {
+    if (imageSettingsDirty) {
+      const patch = {};
+      const source = $("image-source").value, override = $("image-override").value.trim();
+      if (source !== settingsCache.image_source) patch.image_source = source;
+      if (override !== (settingsCache.image_override || "")) patch.image_override = override;
+      if ($("pref-weights").value !== (settingsCache.weight_source || "")) patch.weight_source = $("pref-weights").value;
+      if (Object.keys(patch).length) settingsCache = await api("/v1/settings?check_weight_folder=1",jsonRequest("PATCH",patch));
+      $("image-override").value = settingsCache.image_override || "";
+      previewImagePriority();
+      imageSettingsDirty = false;
+      invalidatePreflight();
+      desktopModelStates.clear();
+    }
+    const next = {time:$("pref-time").value, theme:$("pref-theme").value};
+    localStorage.setItem("nib.display.v1",JSON.stringify(next));
+    displaySettings = next;
+    applyDisplaySettings();
+    preferencesMessage("Settings saved. No restart required.");
+    paintPreferences();
+  } catch (err) { preferencesMessage("Could not save all settings. " + err.message,true); }
+  finally {
+    settingsBusy = false;
+    button.disabled = false;
+    $("image-settings-fields").disabled = !settingsCache;
+    $("pref-choose").disabled = false;
+    $("pref-clear").disabled = !$("pref-weights").value;
+  }
+}
+function initPreferences() {
+  $("preferences").hidden = false;
+  $("pref-registry").append($("image-settings"));
+  $("pref-maintenance").append($("handler-controls"));
+  $("image-settings-form").addEventListener("submit",e=>{e.preventDefault();e.stopImmediatePropagation();void savePreferences();});
+  try {
+    const saved = JSON.parse(localStorage.getItem("nib.display.v1"));
+    if (saved?.time === "local") displaySettings.time = "local";
+    if (saved?.theme === "contrast") displaySettings.theme = "contrast";
+  } catch {}
+  applyDisplaySettings();
+  $("pref-time").lastElementChild.textContent = "Local · "+Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const tabs = $("pref-nav").children;
+  for (const button of tabs) button.onclick = () => {
+    for (const item of tabs) item.setAttribute("aria-pressed",String(item===button));
+    const card = $("pref-"+button.value);
+    card.focus({preventScroll:true});
+    card.scrollIntoView({block:"nearest"});
+  };
+  tabs[0].setAttribute("aria-pressed","true");
+  const displayChange = () => {displayDirty=true;preferencesMessage("Unsaved display changes.");};
+  $("pref-appearance").onchange = displayChange;
+  $("pref-reset").onclick = () => {
+    if (!confirm("Restore UTC and the light theme? Select Save settings to apply.")) return;
+    $("pref-time").value = "UTC";
+    $("pref-theme").value = "light";
+    displayChange();
+  };
+  $("pref-save").onclick = savePreferences;
+  $("image-settings-form").addEventListener("input",()=>preferencesMessage("Unsaved registry changes."));
+  const setWeightPath = value => {
+    $("pref-weights").value = value;
+    $("pref-clear").disabled = !value;
+    imageSettingsDirty = true;
+    invalidatePreflight();
+    preferencesMessage("Weight source changed. Save settings to apply.");
+  };
+  $("pref-choose").disabled = $("pref-clear").disabled = true;
+  $("pref-choose").onclick = async () => {
+    try {
+      const path = await window.nibDesktop.chooseFolder();
+      if (path) setWeightPath(path);
+    } catch (err) {preferencesMessage(err.message,true);}
+  };
+  $("pref-clear").onclick = () => setWeightPath("");
+  $("pref-runs").disabled = !window.nibDesktop.openRuns;
+  $("pref-runs").onclick = async () => {
+    try {await window.nibDesktop.openRuns();} catch (err) {preferencesMessage(err.message,true);}
+  };
+  $("pref-check").onclick = async () => {
+    $("pref-check").disabled = true;
+    $("pref-checked").textContent = "Checking…";
+    try {
+      await loadStatus();
+      try {hostGPU = await window.nibDesktop.hostGPU();} catch {hostGPU = "Unavailable on this host";}
+      paintPreferences();
+      $("pref-checked").textContent = "Checked "+new Date().toISOString().slice(11,19)+" UTC";
+    } finally { $("pref-check").disabled = false; }
+  };
+  $("pref-export").onclick = () => {
+    const s = settingsOnline ? lastStatus : null;
+    const report = {generated_at:new Date().toISOString(),desktop_ui:lastStatus?.desktop_ui,
+      version:lastStatus?.version,handler:s?.handler_state || "unreachable",docker:s?.docker?.ok ?? null,
+      active_jobs:s?.active_jobs ?? null,resource_error:s ? Boolean(s.resources_error) : null,
+      checks:(s?.preflight || []).map(c=>({ok:Boolean(c.ok)}))};
+    const a = el("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:"application/json"}));
+    a.download = "nib-diagnostics-"+Date.now()+".json";
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+  };
 }

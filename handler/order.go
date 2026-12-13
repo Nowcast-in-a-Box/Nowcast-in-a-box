@@ -30,7 +30,6 @@ func (s *Server) handleOrderOptions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	data := []any{}
-	desktopUnavailable := []any{}
 	ids := []string{}
 	for id := range s.Resources.Data {
 		ids = append(ids, id)
@@ -38,23 +37,34 @@ func (s *Server) handleOrderOptions(w http.ResponseWriter, r *http.Request) {
 	sort.Strings(ids)
 	for _, id := range ids {
 		resource := s.Resources.Data[id]
-		if id == "dpc_sri_geotiff" {
-			if irene := s.Resources.Models[id]["irene"]; irene != nil {
-				desktopUnavailable = append(desktopUnavailable, map[string]string{
-					"name": irene.Name, "dataset": resource.Name,
-					"reason": "The DPC reader, IRENE model and ensemble converter are available separately. This Handler build does not yet run them as one forecast workflow.",
-				})
-			}
-		}
 		models := []any{}
 		modelIDs := []string{}
 		for modelID := range s.Resources.Models[id] {
-			modelIDs = append(modelIDs, modelID)
+			if id != ireneData || modelID != ireneConverter {
+				modelIDs = append(modelIDs, modelID)
+			}
 		}
 		sort.Strings(modelIDs)
 		for _, modelID := range modelIDs {
 			model := s.Resources.Models[id][modelID]
-			models = append(models, map[string]any{"id": model.ID, "name": model.Name})
+			item := map[string]any{"id": model.ID, "name": model.Name}
+			if r.URL.Query().Get("catalog") == "1" {
+				item["image"] = model.Container.Image
+				item["weight_sha256"] = model.Weights.SHA256
+				item["weight_file"] = model.Weights.File
+				item["embedded"] = model.Weights.Embedded
+				item["weight_status"] = model.Weights.Status
+				products := []catalogProduct{}
+				for _, pid := range model.ProductIDs {
+					products = append(products, readCatalogProduct(s.Resources.Root, pid))
+				}
+				item["products"] = products
+			}
+			if model.Route != nil {
+				item["notice"] = model.Route.Notice
+				item["profile"] = model.Route.Profile
+			}
+			models = append(models, item)
 		}
 		cadence := 5
 		item := map[string]any{"id": id, "name": resource.Name, "models": models, "verification": map[string]any{"level_min": resource.Verification.LevelMin, "level_max": resource.Verification.LevelMax, "unit": resource.Verification.Unit}}
@@ -63,6 +73,9 @@ func (s *Server) handleOrderOptions(w http.ResponseWriter, r *http.Request) {
 			item["region"] = map[string]any{"center_lon": 118, "center_lat": 32, "lon_min": 76, "lon_max": 132, "lat_min": 15, "lat_max": 51}
 		}
 		item["fixed"] = map[string]any{"context_frames": 6, "target_frames": 20, "cadence_minutes": cadence, "width": 128, "height": 128}
+		if id == ireneData {
+			item["fixed"] = map[string]any{"context_frames": 6, "target_frames": 12, "cadence_minutes": 5, "width": 256, "height": 256}
+		}
 		data = append(data, item)
 	}
 	methods := []string{}
@@ -74,5 +87,5 @@ func (s *Server) handleOrderOptions(w http.ResponseWriter, r *http.Request) {
 	if limit <= 0 || limit > 32 {
 		limit = 32
 	}
-	writeJSON(w, 200, map[string]any{"data": data, "methods": methods, "max_batch_samples": limit, "desktop_unavailable_models": desktopUnavailable})
+	writeJSON(w, 200, map[string]any{"data": data, "methods": methods, "max_batch_samples": limit})
 }

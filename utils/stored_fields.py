@@ -164,6 +164,16 @@ def create_run(root, run_id, window, grid, *, atlas_revision):
             grid,
             **field_options,
         )
+        if "fine_context" in window:
+            high, fine_grid = window["fine_context"]
+            manifest["observations"]["fine_context"] = write_cube(
+                directory,
+                "inputs/context-1km.npz",
+                high,
+                window["context_times"],
+                fine_grid,
+                **field_options,
+            )
         # Operational nowcasts do not have future observations at creation
         # time.  A target remains required for retrospective evaluation, but
         # is intentionally optional for real-time runs.

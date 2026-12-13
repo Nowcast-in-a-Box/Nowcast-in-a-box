@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -121,6 +122,27 @@ func (s *Server) ensureImage(ctx context.Context, image string) (string, error) 
 	if s.imagePresent(ctx, image) {
 		return "", nil
 	}
+	if (image == "nib-reader-cma-radar:desktop-live-v2" || image == "nib-reader-cma-radar:desktop-live-v4") && s.Resources != nil {
+		root := s.Resources.Root
+		recipe := "adapters/cma_radar/Dockerfile.desktop"
+		if !s.imagePresent(ctx, "nib-reader-cma-radar:local-v1") {
+			recipe = "adapters/cma_radar/Dockerfile"
+		}
+		code, out, err := s.docker(ctx, "build", "-f", filepath.Join(root, recipe), "-t", image, root)
+		if code != 0 || err != nil {
+			return "", fmt.Errorf("build live radar reader: %v %s", err, strings.TrimSpace(string(out)))
+		}
+		return image, nil
+	}
+	if container := s.ireneLocalContainer(image); container != nil {
+		build := container.Build
+		root := s.Resources.Root
+		code, out, err := s.docker(ctx, "build", "--platform", irenePlatform, "-f", filepath.Join(root, build.Dockerfile), "-t", image, filepath.Join(root, build.Context))
+		if code != 0 || err != nil {
+			return "", fmt.Errorf("could not build %s: %v %s", image, err, strings.TrimSpace(string(out)))
+		}
+		return image, nil
+	}
 	candidates := s.imageCandidates(image)
 	if len(candidates) == 0 {
 		return "", fmt.Errorf("image %s is missing and neither runtime.image_registry nor runtime.image_mirror is configured", image)
@@ -130,7 +152,11 @@ func (s *Server) ensureImage(ctx context.Context, image string) (string, error) 
 		if err := s.imageDaemonReady(ctx); err != nil {
 			return "", err
 		}
-		code, out, err := s.docker(ctx, "pull", remote)
+		pull := []string{"pull"}
+		if ireneAMD64Image(image) {
+			pull = append(pull, "--platform", irenePlatform)
+		}
+		code, out, err := s.docker(ctx, append(pull, remote)...)
 		if err != nil {
 			failures = append(failures, fmt.Sprintf("%s: %v (%s)", remote, err, strings.TrimSpace(string(out))))
 			continue

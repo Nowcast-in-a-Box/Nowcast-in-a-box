@@ -8,6 +8,7 @@ from __future__ import annotations
 import bz2
 import datetime as dt
 import io
+import os
 import re
 import struct
 import zipfile
@@ -49,6 +50,7 @@ CROP = True
 FORMATS = ("npz", "bin")
 
 
+_LIVE = os.environ.get("NIB_CMA_LIVE") == "1"
 _CONTEXT_STEPS = 6
 _TARGET_STEPS = 20
 _WINDOW_STEP = dt.timedelta(minutes=NATIVE_CADENCE_MINUTES)
@@ -113,10 +115,35 @@ def _discover_cref_files(data_dir: Path) -> list[CREFFile]:
     return files
 
 
-def _latest_cref_files(data_dir: Path) -> dict[dt.datetime, CREFFile]:
+def _latest_cref_files(
+    data_dir: Path, scan: dict | None = None
+) -> dict[dt.datetime, CREFFile]:
     index: dict[dt.datetime, CREFFile] = {}
     for item in _discover_cref_files(data_dir):
+        if _LIVE:
+            # MOC archives can appear before the producer finishes writing.
+            try:
+                with item.path.open("rb") as stream:
+                    header = stream.read(256)
+                    size = os.fstat(stream.fileno()).st_size
+            except FileNotFoundError:
+                continue
+            if (
+                len(header) < 256
+                or size <= 256
+                or (
+                    header.startswith(b"MOC")
+                    and struct.unpack_from("<I", header, 8)[0] not in (0, size)
+                )
+            ):
+                if scan is not None:
+                    scan["incomplete"] = max(
+                        scan.get("incomplete", ""), _iso_utc(item.data_time)
+                    )
+                continue
         previous = index.get(item.data_time)
+        if previous is not None and scan is not None:
+            scan["duplicate"] = max(scan.get("duplicate", ""), _iso_utc(item.data_time))
         if previous is None or item.generation_time > previous.generation_time:
             index[item.data_time] = item
     return index
@@ -493,13 +520,18 @@ def _window_file_index(path: Path) -> dict[dt.datetime, CREFFile]:
             "CMA data directory is unavailable; choose the cma-radar folder"
         )
     index = _latest_cref_files(root)
-    if not index:
+    if not index and not _LIVE:
         raise FileNotFoundError("No CREF files found under the selected directory")
     return index
 
 
 def _window_times(first: dt.datetime) -> list[dt.datetime]:
     return [first + _WINDOW_STEP * i for i in range(_CONTEXT_STEPS + _TARGET_STEPS)]
+
+
+def _required_times(start: dt.datetime) -> list[dt.datetime]:
+    times = _window_times(start)
+    return times[:_CONTEXT_STEPS] if _LIVE else times
 
 
 def _check_window_times(
@@ -509,13 +541,17 @@ def _check_window_times(
     if event_id != first.strftime("%Y%m%d"):
         raise ValueError("CMA sample date must match the first context time")
     times = _window_times(first)
-    missing = [_iso_utc(time) for time in times if time not in index]
+    missing = [_iso_utc(time) for time in _required_times(first) if time not in index]
     if missing:
         raise FileNotFoundError("CMA window has missing frames: " + ", ".join(missing))
+    if _LIVE and not all(t in index for t in times):
+        return times[:_CONTEXT_STEPS]
     return times
 
 
-def _regional_grid(center_lon: float, center_lat: float) -> dict:
+def _regional_grid(
+    center_lon: float, center_lat: float, spacing=3000, domain_km=(384, 384)
+) -> dict:
     from pyproj import CRS
 
     if not np.isfinite([center_lon, center_lat]).all() or not (
@@ -525,13 +561,17 @@ def _regional_grid(center_lon: float, center_lat: float) -> dict:
     crs = CRS.from_proj4(
         f"+proj=laea +lat_0={center_lat} +lon_0={center_lon} +datum=WGS84 +units=m"
     )
-    axis = (np.arange(128, dtype=np.float64) - 63.5) * 3000
+
+    def axis(km):
+        size = km * 1000 // spacing
+        return (np.arange(size, dtype=np.float64) - (size - 1) / 2) * spacing
+
     return {
         "crs": crs.to_wkt(),
-        "x": axis.copy(),
-        "y": axis.copy(),
+        "x": axis(domain_km[0]),
+        "y": axis(domain_km[1]),
         "axis_units": "m",
-        "resolution_m": 3000,
+        "resolution_m": spacing,
         "center_lon": float(center_lon),
         "center_lat": float(center_lat),
         "source": "CMA CREF geographic grid -> regional LAEA; nearest source cell",
@@ -558,7 +598,7 @@ def _regrid(field: xr.DataArray, grid: dict) -> np.ndarray:
         or (col < 0).any()
         or (col >= len(longitude)).any()
     ):
-        raise ValueError("3 km regional grid extends outside this radar mosaic")
+        raise ValueError("Regional grid extends outside this radar mosaic")
     values = np.asarray(field.values[row, col], dtype=np.float32)
     # The decoder scales raw -1280 (no echo) and <= -1000 flags by 0.1.
     no_echo = values == -128.0
@@ -569,6 +609,9 @@ def _regrid(field: xr.DataArray, grid: dict) -> np.ndarray:
 
 
 class Source(RuntimeDataAdapter):
+    radar_profile = None
+    domain_km = (384, 384)
+
     def inspect_sample(self, root: Path) -> dict:
         from utils.sample_files import first_file
 
@@ -608,12 +651,33 @@ class Source(RuntimeDataAdapter):
     ) -> dict:
         if offset < 0 or not 1 <= limit <= 500:
             raise ValueError("sample pagination requires offset>=0 and 1<=limit<=500")
-        index = _window_file_index(path)
+        live = {}
+        if _LIVE and Path(path).is_dir():
+            index = _latest_cref_files(Path(path), live)
+        else:
+            index = _window_file_index(path)
         starts = [
             start
             for start in sorted(index)
-            if all(t in index for t in _window_times(start))
+            if all(t in index for t in _required_times(start))
         ]
+        if _LIVE:
+            latest = max(index, default=None)
+            missing = []
+            if latest is not None:
+                missing = [
+                    _iso_utc(latest - i * _WINDOW_STEP)
+                    for i in reversed(range(_CONTEXT_STEPS))
+                    if latest - i * _WINDOW_STEP not in index
+                ]
+            live = {
+                **live,
+                "latest_radar": _iso_utc(latest) if latest else "",
+                "missing_scans": missing,
+                "latest_file": str(index[latest].path.relative_to(path))
+                if latest
+                else "",
+            }
         days = sorted({start.strftime("%Y%m%d") for start in starts})
         if day:
             starts = [start for start in starts if start.strftime("%Y%m%d") == day]
@@ -630,12 +694,17 @@ class Source(RuntimeDataAdapter):
                     "init_time": _iso_utc(start + _WINDOW_STEP * (_CONTEXT_STEPS - 1)),
                     "lead_minutes": list(_LEAD_MINUTES),
                     "ready": True,
+                    "target_available": all(t in index for t in _window_times(start)),
+                    "echo_target_available": all(
+                        t in index for t in _window_times(start)[:16]
+                    ),
                     "grid": {"shape": [128, 128], "resolution_m": 3000},
                     "notice": _DEMO_NOTICE,
                 }
             )
         return {
             "data_id": ID,
+            **live,
             "total": len(starts),
             "offset": offset,
             "limit": limit,
@@ -666,12 +735,30 @@ class Source(RuntimeDataAdapter):
     ) -> tuple[dict, dict]:
         index = _window_file_index(path)
         times = _check_window_times(index, event_id, start)
+        echo = self.radar_profile == "echo-1km"
+        if echo:
+            requested = _window_times(times[0])[:16]
+            times = requested if all(t in index for t in requested) else times[:6]
         grid = _regional_grid(
             118.0 if center_lon is None else center_lon,
             32.0 if center_lat is None else center_lat,
+            1000 if echo else 3000,
+            self.domain_km if echo else (384, 384),
         )
         files = [index[time].path for time in times]
-        values = np.stack([_regrid(read_cref(file), grid) for file in files])
+        extra = {}
+        if self.radar_profile == "mixed":
+            fine = _regional_grid(grid["center_lon"], grid["center_lat"], 1000)
+            frames, high = [], []
+            for file in files:
+                field = read_cref(file)
+                frames.append(_regrid(field, grid))
+                if len(high) < _CONTEXT_STEPS:
+                    high.append(_regrid(field, fine))
+            extra = {"fine_context": (np.stack(high), fine)}
+            values = np.stack(frames)
+        else:
+            values = np.stack([_regrid(read_cref(file), grid) for file in files])
         if not np.isfinite(values[:_CONTEXT_STEPS]).all():
             raise ValueError(
                 "Selected CMA region contains missing input pixels; choose another center or time window"
@@ -682,21 +769,30 @@ class Source(RuntimeDataAdapter):
             "variable": VARIABLE_ID,
             "unit": VARIABLE_UNITS,
             "cadence_minutes": NATIVE_CADENCE_MINUTES,
+            **extra,
             "context": values[:_CONTEXT_STEPS],
-            "target": values[_CONTEXT_STEPS:],
+            **(
+                {
+                    "target": values[_CONTEXT_STEPS:],
+                    "target_times": stamps[_CONTEXT_STEPS:],
+                }
+                if len(times) > _CONTEXT_STEPS
+                else {}
+            ),
             "context_times": stamps[:_CONTEXT_STEPS],
-            "target_times": stamps[_CONTEXT_STEPS:],
             "context_start_time": stamps[0],
             "init_time": stamps[_CONTEXT_STEPS - 1],
-            "lead_minutes": list(_LEAD_MINUTES),
+            "lead_minutes": list(_LEAD_MINUTES[:10] if echo else _LEAD_MINUTES),
             "event_id": event_id,
             "sample_id": f"{event_id}@{stamps[0]}",
             "row": sorted(index).index(times[0]),
             "provenance": {
-                "notice": _DEMO_NOTICE,
+                "notice": "CMA CREF regional radar echo"
+                if self.radar_profile
+                else _DEMO_NOTICE,
                 "source_files": [str(file.relative_to(path)) for file in files],
                 "mapping_dbz": [0, 75],
-                "training_data": "SEVIR VIL",
+                **({} if self.radar_profile else {"training_data": "SEVIR VIL"}),
                 "evaluation_levels": [10, 20, 30, 40, 50],
             },
         }, grid

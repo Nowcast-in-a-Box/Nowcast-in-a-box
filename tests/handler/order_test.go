@@ -192,7 +192,16 @@ func TestOrderStaticValidationAndOptionsDoNotNeedDockerOrData(t *testing.T) {
 		entry := value.(map[string]any)
 		id := entry["id"].(string)
 		models, _ := entry["models"].([]any)
-		if len(models) != len(server.Resources.Models[id]) {
+		wantModels := len(server.Resources.Models[id])
+		wantTargets, wantSize := float64(20), float64(128)
+		if id == "dpc_sri_geotiff" {
+			wantModels--
+			wantTargets, wantSize = 12, 256
+			if len(models) != 1 || models[0].(map[string]any)["id"] != "irene" {
+				t.Fatalf("DPC should expose IRENE only: %#v", models)
+			}
+		}
+		if len(models) != wantModels {
 			t.Fatalf("model options for %s: %#v", id, entry)
 		}
 		for _, value := range models {
@@ -203,7 +212,7 @@ func TestOrderStaticValidationAndOptionsDoNotNeedDockerOrData(t *testing.T) {
 			}
 		}
 		fixed, _ := entry["fixed"].(map[string]any)
-		if fixed["context_frames"] != float64(6) || fixed["target_frames"] != float64(20) || fixed["width"] != float64(128) || fixed["height"] != float64(128) {
+		if fixed["context_frames"] != float64(6) || fixed["target_frames"] != wantTargets || fixed["width"] != wantSize || fixed["height"] != wantSize {
 			t.Fatalf("missing fixed profile: %#v", entry)
 		}
 		verification, _ := entry["verification"].(map[string]any)

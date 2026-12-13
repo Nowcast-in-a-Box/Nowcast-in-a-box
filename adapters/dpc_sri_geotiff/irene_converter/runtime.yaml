@@ -8,7 +8,7 @@ weights:
   sha256: "35d70a99fa6aca4c801c742a047d00653705eec39499c950425f2e6994425dec"
   embedded: true
 container:
-  image: nib-irene-converter:local
+  image: nib-irene-converter:local-v1
   build:
     context: "."
     dockerfile: adapters/dpc_sri_geotiff/irene_converter/Dockerfile

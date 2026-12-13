@@ -53,6 +53,10 @@ func (s *Server) handleModelStatus(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		for _, id := range s.Resources.ModelIDs(data.ID) {
+			if data.ID == ireneData && id == ireneConverter {
+				continue
+			}
+			irene := ireneSource(data.ID) && id == ireneModel
 			model, _ := s.modelResource(data.ID, id)
 			state := desktopModelStatus{DataID: data.ID, ID: id, State: "installable"}
 			progress := weights[id]
@@ -65,8 +69,22 @@ func (s *Server) handleModelStatus(w http.ResponseWriter, r *http.Request) {
 				state.WeightFile = model.Weights.File
 				path, _ := s.weightPath(data.ID, id)
 				weightErr := verifyWeight(path, model.Weights.SHA256)
+				if irene && weightErr != nil && dockerErr == nil {
+					weightErr = s.checkIreneVolume(ctx, model)
+					if weightErr != nil {
+						state.Message = "Prepare model downloads and verifies weights once in Docker. Forecasts run offline."
+						if data.ID == activeDataset && progress.Status == "failed" {
+							state.Message = progress.Message
+						}
+						statuses = append(statuses, state)
+						continue
+					}
+				}
 				if weightErr != nil && s.currentConfig().Paths.WeightSource == "" {
 					state.State, state.Message = "needs_weights", "Choose the weight file published for this model."
+					if irene {
+						state.Message = "Import a local irene.pt file that matches the pinned SHA-256."
+					}
 					statuses = append(statuses, state)
 					continue
 				} else if weightErr != nil {
@@ -82,6 +100,13 @@ func (s *Server) handleModelStatus(w http.ResponseWriter, r *http.Request) {
 				if !checked {
 					present = s.imagePresent(ctx, model.Container.Image)
 					images[model.Container.Image] = present
+				}
+				if irene && present && data.ID == ireneData {
+					converter := s.Resources.Models[data.ID][ireneConverter]
+					present = converter != nil && s.imagePresent(ctx, converter.Container.Image) && s.imagePresent(ctx, data.Container.Image)
+					if !present {
+						state.Message = "Prepare the DPC reader and ensemble converter."
+					}
 				}
 				if present {
 					state.State, state.Message = "ready", "Available locally. Files are checked again when a forecast starts."

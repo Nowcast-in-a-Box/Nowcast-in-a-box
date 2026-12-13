@@ -39,7 +39,7 @@ func TestComparisonIndexesSavedAttemptsAndRestrictsRangeFiles(t *testing.T) {
 	write(latest+"/observed/weather/frame-0001.tif", "0123456789")
 	write("order.yaml", "private")
 	products := mapProducts(cfg.Paths.Runs, runID)
-	if len(products) != 1 || products[0].Model != "Model One" ||
+	if len(products) != 1 || products[0].ModelID != "one" || products[0].Model != "Model One" ||
 		!strings.HasSuffix(products[0].Forecast, latest+"/viewer.json") ||
 		!strings.HasSuffix(products[0].Observation, latest+"/observed/viewer.json") {
 		t.Fatalf("unexpected comparison index: %+v", products)
@@ -48,6 +48,13 @@ func TestComparisonIndexesSavedAttemptsAndRestrictsRangeFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := &Server{Config: cfg}
+	for _, q := range []string{"model=other&sample=case-a", "model=one&sample=other"} {
+		out := httptest.NewRecorder()
+		s.handleMapProducts(out, httptest.NewRequest("GET", "/v1/map-products?overview_run="+runID+"&"+q, nil))
+		if out.Code != 200 || strings.TrimSpace(out.Body.String()) != "[]" {
+			t.Fatalf("unrelated forecast returned: %s", out.Body.String())
+		}
+	}
 	for _, item := range []struct {
 		file   string
 		status int

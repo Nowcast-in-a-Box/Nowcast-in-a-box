@@ -23,6 +23,21 @@ var desktopScript string
 //go:embed console_assets/fonts
 var consoleFonts embed.FS
 
+//go:embed console_assets/workspace.png console_assets/atmosphere.jpg
+var desktopArt embed.FS
+
+func ServeDesktopArt(w http.ResponseWriter, r *http.Request) {
+	http.ServeFileFS(w, r, desktopArt, "console_assets/"+r.PathValue("asset"))
+}
+
+//go:embed console_assets/overview.png
+var overviewIcons []byte
+
+func ServeOverviewIcons(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "image/png")
+	_, _ = w.Write(overviewIcons)
+}
+
 //go:embed console_assets/logo.svg
 var consoleLogo []byte
 

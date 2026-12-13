@@ -21,6 +21,8 @@ import (
 const maxPackageBytes = 8 << 20
 
 type RuntimeRequest struct {
+	WidthKM             int               `json:"width_km,omitempty"`
+	HeightKM            int               `json:"height_km,omitempty"`
 	DataID              string            `json:"data_id,omitempty"`
 	CenterLon           float64           `json:"center_lon,omitempty"`
 	CenterLat           float64           `json:"center_lat,omitempty"`

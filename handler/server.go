@@ -17,6 +17,7 @@ import (
 
 // Version is stamped by the build; plain go build has no branch metadata.
 var Version = "dev-unknown"
+var desktopUI = "2.0.0-alpha.1"
 
 // Server is the loopback HTTP API.
 type Server struct {
@@ -114,6 +115,8 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, _ *http.Request) { console.ServePage(w, s.Token) })
 	mux.HandleFunc("GET /console/fonts/{name}", console.ServeFont)
 	mux.HandleFunc("GET /console/logo.svg", console.ServeLogo)
+	mux.HandleFunc("GET /console/art/{asset}", console.ServeDesktopArt)
+	mux.HandleFunc("GET /console/overview.png", console.ServeOverviewIcons)
 	mux.HandleFunc("GET /console/desktop.js", console.ServeDesktopScript)
 	mux.HandleFunc("GET /console/diagnostics-app.js", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
@@ -133,6 +136,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /v1/status", s.handleStatus)
 	mux.HandleFunc("POST /v1/control/stop", s.authorize(s.handleStop))
 	mux.HandleFunc("POST /v1/control/restart", s.authorize(s.handleRestart))
+	mux.HandleFunc("POST /v1/datasets/{dataset}/scan", s.authorize(s.handleSourceScan))
 	mux.HandleFunc("POST /v1/datasets/{dataset}/inspect", s.authorize(s.handleReaderInspect))
 	mux.HandleFunc("GET /v1/dashboard", s.authorize(s.handleDashboard))
 	s.runtimeRoutes(mux)
@@ -235,7 +239,7 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 		InstanceID: s.instanceID, StartedAt: s.startedAt, HandlerState: state, ActiveJobs: active,
 		Service:    "nib-handler",
 		Version:    Version,
-		DesktopUI:  "2.0-phase1.5",
+		DesktopUI:  desktopUI,
 		Host:       cfg.Handler.Host,
 		Port:       strconv.Itoa(cfg.Handler.Port),
 		ConfigFile: source,

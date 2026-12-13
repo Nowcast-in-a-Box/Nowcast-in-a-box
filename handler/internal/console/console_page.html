@@ -701,7 +701,7 @@
   #recent-workflows ul { padding-inline-start: 16px; margin-block: 6px; }
   #overview-roots { overflow-wrap: anywhere; }
   body[data-desktop] #desktop-overview .overview-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  body[data-desktop] #desktop-overview .overview-card:nth-child(even) { display: none; }
+  #latest-product-hint {white-space:pre-line;overflow-wrap:anywhere;font-size:13px;line-height:1.55;}
   #phase-workflows { display: grid; grid-template-columns: minmax(160px, .7fr) minmax(195px, 1fr) minmax(320px, 1.4fr); gap: 14px; align-items: start; }
   #phase-workflows > * { min-width: 0; }
   #phase-workflows #orders-view { margin-top: 0 !important; }
@@ -742,6 +742,289 @@
   @media (max-width: 850px) {
     .phase-actions, .phase-overview-detail { grid-template-columns: 1fr; }
   }
+  #desktop-overview .phase-actions .panel { display:flex; flex-direction:column; align-items:flex-start; padding:18px; border-radius:14px; }
+  .phase-actions h2 {display:flex; align-items:center; gap:10px;}
+  .phase-actions h2::before {content:""; width:44px; height:44px; flex:none; background:url('/console/overview.png') left center / 300% 100% no-repeat;}
+  .phase-actions article:nth-child(2) h2::before {background-position:center;}
+  .phase-actions article:nth-child(3) h2::before {background-position:right center;}
+  .phase-actions article a {margin-top:auto;}
+  #desktop-overview .phase-actions p {color:var(--muted); margin:10px 0 16px;}
+  #overview-map {height:clamp(380px,48vh,540px); border-radius:10px; overflow:hidden; border:1px solid var(--line);}
+  #overview-issue {margin:6px 0 12px; font-size:13px; color:var(--muted);}
+  body[data-desktop] #dashboard-activity {margin:0 0 14px; gap:14px; grid-template-columns:minmax(0,1.75fr) minmax(290px,1fr);}
+  body[data-desktop] #dashboard-activity .dashboard-panel {min-width:0; padding:18px; border-radius:14px;}
+  body[data-desktop] #desktop-overview .overview-copy strong {font-size:21px;}
+  @media(max-width:1080px){body[data-desktop] #dashboard-activity {grid-template-columns:minmax(0,1fr);}}
+
+  /* Desktop artwork stays outside forecast data, maps and charts. */
+  body[data-desktop][data-page="orders"] { --section-icon:49% 5%; --sky:0%; }
+  body[data-desktop][data-page="history"] { --section-icon:96% 5%; --sky:33.333%; }
+  body[data-desktop][data-page="visualization"] { --section-icon:4% 50%; --sky:66.667%; }
+  body[data-desktop][data-page="verification"] { --section-icon:49% 50%; --sky:100%; }
+  body[data-desktop][data-page="data"] { --section-icon:96% 50%; --sky:66.667%; }
+  body[data-desktop][data-page="models"] { --section-icon:4% 96%; --sky:33.333%; }
+  body[data-desktop][data-page="triggers"] { --section-icon:49% 96%; --sky:0%; }
+  body[data-desktop][data-page="settings"] { --section-icon:96% 96%; --sky:100%; }
+  body[data-desktop] .topbar { position:relative; isolation:isolate; background:linear-gradient(100deg,white 24%,#eaf6ff); }
+  body[data-desktop] .topbar::before {
+    content:""; position:absolute; inset:0 15% 0 auto; width:min(70%,760px); z-index:-1;
+    background:url('/console/art/atmosphere.jpg') center var(--sky,0%) / 100% 410% no-repeat;
+    mask-image:linear-gradient(90deg,transparent,#000 40%,#000 78%,transparent);
+    opacity:.72; pointer-events:none;
+  }
+  body[data-desktop] #page-title { display:flex; align-items:center; gap:12px; }
+  body[data-desktop] #page-title::before {
+    content:""; width:38px; height:38px; flex:none;
+    background:url('/console/art/workspace.png') var(--section-icon,4% 5%) / 320% 320% no-repeat;
+  }
+  body[data-desktop] #refresh { background:white; border-color:#cbddeb; }
+  body[data-desktop] .panel { border-radius:14px; box-shadow:0 3px 12px #153b6807; }
+  body[data-desktop] .catalog-group { padding:18px; background:linear-gradient(#f3f9ff,white 72px); }
+  body[data-desktop] .catalog-group h3 { display:flex; align-items:center; gap:9px; margin-bottom:10px; }
+  body[data-desktop] :is(.catalog-group h3,.dataset-detail legend)::before {
+    content:""; display:inline-block; vertical-align:middle; width:24px; height:24px;
+    background:url('/console/art/workspace.png') 4% 96% / 320% 320% no-repeat;
+  }
+  body[data-desktop] .dataset-detail legend::before { margin-right:8px; }
+  body[data-desktop] .model-line p:empty { display:none; }
+  body[data-desktop] #dataset-list button[aria-pressed="true"] { background:#e2f2ff; color:#095d9e; box-shadow:inset 3px 0 #1085cf; }
+  body[data-desktop] table thead { background:#f4f8fc; }
+  body[data-desktop] tbody tr:hover { background:#f3faff; }
+  body[data-desktop] #desktop-nav .nav-item--active { box-shadow:inset 3px 0 #3cbaff; }
+  @media(max-width:900px) {
+    body[data-desktop] .topbar::before { opacity:.3; right:0; }
+    body[data-desktop] .topbar { gap:10px; padding:12px 16px; }
+  }
+  #phase-workflows .board-hidden {display:none!important}
+  #phase-workflows #phase-topology {background:radial-gradient(#ccdbea .85px,transparent 1px) 0 0/16px 16px,#f5f9fd}
+  #block-palette {padding:14px;margin-bottom:12px}
+  #block-palette p,#phase-flow span {font-size:12px;color:#506780}
+  #block-palette strong {display:block;margin:12px 0 5px;font-size:12px;text-transform:uppercase;letter-spacing:.07em}
+  #block-palette button,#phase-flow button {display:block;width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere;padding:9px;min-height:32px;font-size:13px}
+  #block-palette button {margin-top:5px}
+  #block-palette button[draggable=true] {cursor:grab}
+  #phase-flow li {position:relative;background:white;border:1px solid #cbdbea;border-radius:11px;box-shadow:0 3px 8px #17456c0d;padding:5px}
+  #phase-flow li+li {margin-top:26px}
+  #phase-flow li+li::before {position:absolute;top:-25px;left:50%;transform:translateX(-50%);content:'↓';font-size:19px}
+  #phase-flow li:has([aria-pressed=true]),#phase-flow li.drop-target {border-color:#0875c9;box-shadow:0 0 0 3px #cdeafe}
+  #phase-flow [data-step] {border:0}
+  #phase-flow strong {display:block;color:#095da2;font-size:14px}
+  #phase-flow li>div {display:flex;align-items:center;justify-content:space-between;gap:4px;background:#edf6ff;border-radius:6px;margin:4px;padding-left:9px;overflow-wrap:anywhere}
+  #phase-flow li:last-child>div {background:#e6f7f1}
+  #phase-flow li>div button {width:auto;flex:none;border:0;background:transparent;font-size:18px;padding:3px 9px}
+  #board-all {margin-top:12px;width:100%}
+  #phase-workflows #order-editor[open] {display:block;overflow:auto;max-height:calc(100dvh - 146px)}
+  #phase-workflows #order-editor #order-form {display:block}
+  #phase-workflows #order-editor .editor-footer {top:-16px}
+  #phase-workflows #order-fields>.parameter-grid {grid-template-columns:minmax(0,1fr)}
+  @media(min-width:1081px) {
+    #phase-workflows {grid-template-columns:minmax(190px,.85fr) minmax(230px,1.2fr) minmax(330px,1.55fr)}
+    #phase-workflows>div:first-child,#phase-topology {max-height:calc(100dvh - 146px);overflow:auto}
+  }
+  @media(max-width:1080px) {
+    #phase-workflows {grid-template-columns:minmax(195px,1fr) minmax(315px,1.55fr)}
+    #phase-workflows>div:first-child {grid-column:1/-1}
+    #phase-workflows:has(dialog[open])>div:first-child {display:flex;gap:8px;overflow:auto;max-height:200px}
+    #phase-workflows>div:first-child>section {flex:1;min-width:185px}
+    #phase-config {grid-row:2}
+  }
+  @media(max-width:680px) {
+    #phase-workflows {display:block}
+    #phase-workflows #order-editor[open] {max-height:none}
+  }
+  #automation-storage {display:flex;flex-wrap:wrap;align-items:center;gap:12px;background:#eff7ff;border:1px solid #d2e5f8;padding:16px;border-radius:12px;margin:14px 0}
+  #automation-storage>div {flex:1;min-width:220px}
+  #automation-storage code {display:block;overflow-wrap:anywhere;margin:5px 0;font-size:13px}
+  #automation-storage .muted,#trigger-explain {font-size:13px}
+  #trigger-explain {padding:12px;background:#edf6ff;border-radius:8px;overflow-wrap:anywhere}
+  #triggers-wrap .orders-table {min-width:0}
+  #triggers-wrap .cell-actions {flex-wrap:wrap}
+  #triggers-wrap .orders-table td {white-space:normal;overflow-wrap:anywhere}
+  .radar-status {display:grid;grid-template-columns:minmax(210px,1.65fr) repeat(3,minmax(130px,1fr));gap:12px;padding:14px;border:1px solid #cfe2f2;background:#f5faff;border-radius:12px;white-space:normal;line-height:1.5;color:#173654;text-align:left;font-size:13px;text-transform:none;letter-spacing:normal}
+  .radar-status span,.radar-status strong,.radar-status code,.radar-status a {display:block}
+  .radar-status code {font-size:12px;overflow-wrap:anywhere;color:#476482}
+  .radar-status span {color:#506780}
+  .radar-reason {grid-column:1/-1;padding-top:10px;border-top:1px solid #d5e3ef}
+  @media(max-width:1160px){.radar-status {grid-template-columns:repeat(2,minmax(0,1fr))}}
+body[data-desktop][data-page="history"]:not([data-run-detail]) #runs {background:none;border:none;padding:0;box-shadow:none}
+body[data-desktop][data-page="history"] #runs > :is(.section-heading,#runs-wrap,#runs-empty) {display:none!important}
+#runs-board {font-size:14px;color:#516982}
+.history-tools,#history-tabs,.history-actions {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.history-tools {justify-content:space-between}
+#history-tabs button,#history-body button {background:none;border:0;color:#526b86;padding:8px;min-height:32px;font-size:14px;border-radius:0}
+#history-tabs button[aria-pressed=true] {color:#006bc1;box-shadow:inset 0 -3px #0087e0}
+#history-tools {margin:12px 0}
+#history-tools summary {cursor:pointer;font-weight:600}
+#history-tools .run-filter {margin-top:12px}
+#history-tools label:has(#phase-run-status) {display:none}
+.history-grid {display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:16px;margin-top:16px}
+.history-bottom {grid-template-columns:repeat(2,minmax(0,1fr))}
+.history-grid article {background:white;border:1px solid #d6e2ef;border-radius:11px;padding:18px;min-width:0;overflow-wrap:anywhere}
+.history-grid h2,.history-grid h3 {color:#142b46;font-size:18px;margin:0 0 12px}
+.history-grid h3 {font-size:15px;margin:14px 0 3px}
+#history-list table {width:100%;font-size:13px;border-collapse:collapse}
+#history-list :is(td,th) {padding:9px 6px;text-align:left;border-bottom:1px solid #e3ebf4}
+#history-list th,#history-tail {background:#f0f5fa}
+#history-body tr {cursor:pointer}
+#history-body tr:hover,#history-body tr:has([aria-pressed=true]) {background:#edf7ff}
+#history-body tr:has([aria-pressed=true]) {box-shadow:inset 3px 0 #087cc4}
+#history-body button {color:#0068ae;font:13px monospace;padding:3px}
+#history-body td:nth-child(2) {max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#history-body td:nth-child(3) {min-width:90px}
+.history-field {display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #e2ebf5}
+.history-field b {text-align:right;color:#18324b;min-width:0}
+.history-actions {justify-content:flex-end;margin-top:16px}
+#runs-board :is(.primary,.secondary) {font-size:14px;padding:8px 12px;min-height:36px}
+#history-summary strong {font-size:26px;color:#172e47}
+.history-bar {display:flex;height:9px;border-radius:6px;overflow:hidden;background:#e6edf5;margin:12px 0}
+.history-bar span {background:#879bb2}
+.history-bar .segment-succeeded {background:#139960}
+.history-bar .segment-running {background:#087aca}
+.history-bar .segment-partial {background:#f6ae33}
+.history-bar .segment-failed {background:#db4852}
+#history-tail {padding:12px;border-radius:7px;white-space:pre-wrap;max-height:150px;overflow:auto;color:#304e69;font-size:12px;margin:8px 0 0}
+@media(max-width:1150px){.history-grid {grid-template-columns:minmax(0,1fr)}}
+body[data-desktop][data-page=data] #dataset-settings {padding:0;background:none;border:none;box-shadow:none}
+body[data-desktop][data-page=data] #dataset-settings :is(.folder-browser,.section-heading,legend) {display:none}
+#source-board {font-size:14px;color:#516982}
+#source-board :is(button,input,select) {font-size:14px;padding:8px 11px;min-height:36px}
+#source-tabs {display:flex;flex-wrap:wrap}
+#source-tabs button,#source-body button {background:none;border:none;color:#496482;text-align:left;border-radius:0}
+#source-tabs button[aria-pressed=true] {color:#006bc1;box-shadow:inset 0 -3px #0087e0}
+body[data-desktop][data-page=data] #dataset-settings:has(#source-failure:empty) .settings-footer {display:none}
+#source-current {background:#f4f8fc;border-radius:8px;padding:12px;margin-top:12px;font-size:13px}
+#source-current code {display:block;white-space:normal;overflow-wrap:anywhere;margin:6px 0}
+#source-list {display:flex;flex-direction:column}
+.source-scroll {max-height:325px;overflow:auto;flex:1}
+#source-list table {width:100%;border-collapse:collapse;font-size:13px}
+#source-list :is(td,th) {text-align:left;padding:8px 6px;border-bottom:1px solid #e3ebf4}
+#source-list th {position:sticky;top:0;background:#f0f5fa}
+#source-body tr {cursor:pointer}
+#source-body tr:has([aria-pressed=true]),#source-body tr:hover {background:#edf7ff}
+#source-body tr:has([aria-pressed=true]) {box-shadow:inset 3px 0 #087cc4}
+#source-board small {display:block;margin-top:12px;font-size:13px;line-height:1.45}
+#source-editor .editor-actions {margin:10px 0;padding:0;gap:6px;position:static;box-shadow:none}
+#source-editor .dataset-feedback:empty {display:none}
+#source-editor input {width:100%;min-width:0}
+#source-preview canvas {display:block;width:100%;max-height:310px;object-fit:contain;background:#dae7ef;border-radius:7px}
+.source-key {display:flex;margin-top:10px;font-size:12px}
+.source-key span {flex:1}
+#source-checks progress {display:block;width:100%;height:13px;accent-color:#0781c9;margin:6px 0}
+#source-picker {width:min(440px,90vw);border:1px solid #dae5ef;border-radius:12px;padding:22px}
+#source-picker::backdrop {background:#10294655}
+body[data-desktop] #model-hub {padding:0;background:none;border:none;box-shadow:none;font-size:14px;color:#516982}
+#model-hub :is(button,select) {font-size:14px;min-height:36px;padding:8px 11px}
+#hub-tabs {display:flex;flex-wrap:wrap}
+#hub-tabs button {background:transparent;color:#48627e;border:0;border-radius:0}
+#hub-tabs button[aria-pressed=true] {color:#006bc1;box-shadow:inset 0 -3px #0087e0}
+.hub-filters,#model-catalog {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;margin:16px 0}
+.hub-filters label {display:grid;gap:6px;min-width:0}
+#model-hub select {width:100%;min-width:0;white-space:nowrap;text-overflow:ellipsis}
+#model-hub select:disabled {opacity:1;color:#405976;background:#f4f8fc}
+body[data-desktop] #model-catalog article {min-width:0;display:flex;flex-direction:column;background:white;border-color:#d6e2ef;box-shadow:0 4px 15px #153b6606;overflow-wrap:anywhere}
+#model-catalog h3 {font-size:18px;color:#122c48}
+.hub-route {display:flex;flex-direction:column;flex:1}
+.hub-type {font-size:13px;color:#006aaa;margin:11px 0 3px}
+#model-catalog .history-field {padding:7px 0;font-size:13px}
+#model-catalog .history-field span {flex-shrink:0}
+#model-catalog .model-line {margin-top:auto;gap:8px;justify-content:space-between}
+#model-catalog .model-line p,#model-catalog small {font-size:13px;line-height:1.45;margin:3px 0}
+#model-catalog small {color:#8e530c;background:#fff7e6;padding:8px;border-radius:6px}
+#model-catalog .history-actions {margin-top:5px}
+#hub-dialog {width:min(580px,94vw);max-height:85vh;border:1px solid #d6e2ef;border-radius:14px;color:#203a56;padding:22px;overflow-wrap:anywhere}
+#hub-dialog::backdrop {background:#132d4a66}
+#hub-detail .history-field b {max-width:65%}
+#hub-detail h3 {margin-top:18px}
+@media(max-width:1250px){#model-catalog{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:850px){#model-catalog,.hub-filters{grid-template-columns:minmax(0,1fr)}}
+#workflow-toolbar {margin-bottom:15px}
+body:not([data-page="orders"]) #workflow-toolbar,
+#phase-workflows:not([data-library=import]) #import,
+#phase-workflows:not([data-library=saved]) #orders-view,
+#phase-workflows:not([data-library=templates]) #workflow-templates {display:none!important}
+#workflow-tabs,#workflow-modes {display:flex;flex-wrap:wrap}
+:is(#workflow-tabs,#workflow-modes) button {background:none;border:0;border-radius:0;color:#526b86;padding:8px;min-height:34px;font-size:14px}
+:is(#workflow-tabs,#workflow-modes) button[aria-pressed=true] {color:#006bc1;box-shadow:inset 0 -3px #0087e0}
+#phase-workflows :is(h2,h3) {font-size:17px;margin:0}
+#phase-workflows :is(button,input,select) {font-size:13px;min-height:32px;padding:7px 9px}
+#phase-workflows :is(.panel,.editor-dialog) {font-size:14px;overflow-wrap:anywhere}
+#phase-workflows :is(#workflow-templates,#phase-config-empty) {padding:15px}
+#workflow-templates button {display:grid;gap:5px;width:100%;margin-top:8px;text-align:left;white-space:normal}
+#workflow-templates small {font-weight:400;color:#526b86}
+#phase-workflows #phase-topology {background:white}
+#phase-workflows #phase-flow {background:radial-gradient(#cbdded .9px,transparent 1px) 0 0/15px 15px,#f5f9fd;padding:15px 12px;border:1px solid #dfeaf4;border-radius:9px}
+#phase-workflows #phase-flow li {max-width:76%;margin-inline:auto;border-radius:7px;border-left:3px solid #087bc8;padding:2px}
+#phase-workflows #phase-flow li:is(:first-child,:last-child) {border-left-color:#119981}
+#phase-workflows #phase-flow li+li {margin-top:21px}
+#phase-workflows #phase-flow li:has(>div) {max-width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#phase-flow li:has(>div)>button,#phase-flow li>div:only-of-type {grid-column:1/-1}
+#phase-flow li>div {min-width:0}
+#phase-flow li>div span {font-weight:600;color:#193e60}
+#phase-flow li>div button {padding:3px}
+#workflow-identity {font-size:13px;color:#496584;margin-top:8px}
+#workflow-actions {position:sticky;bottom:-14px;background:white;padding:10px 0;margin-top:3px;z-index:1}
+#phase-workflows .workflow-selected {background:#e2f3ff;border-left:3px solid #087bc8}
+#phase-workflows #block-palette {margin:12px 0}
+#phase-workflows #order-editor .editor-footer {margin:0;padding:8px 0;top:-16px}
+#phase-workflows #order-editor .section-heading {margin:6px 0}
+#phase-workflows #editor-title {font-size:13px;color:#496584;min-width:0}
+#phase-workflows #order-editor .editor-scroll {padding:0}
+#phase-workflows #order-editor :is(.field-hint,.muted,#preflight-status) {font-size:12px;line-height:1.45}
+#phase-workflows #order-editor .parameter-grid {gap:10px}
+#phase-workflows #dataset-list {min-width:0}
+@media(min-width:1081px){
+ #phase-workflows {grid-template-columns:minmax(190px,.68fr) minmax(355px,1.48fr) minmax(330px,1fr)}
+ #phase-workflows>div:first-child,#phase-workflows #phase-topology,#phase-workflows #order-editor[open] {max-height:calc(100dvh - 190px);overflow:auto}
+}
+@media(max-width:1080px){
+ #phase-workflows {grid-template-columns:minmax(0,1fr) minmax(315px,1fr)}
+ #phase-workflows>div:first-child {grid-row:1}
+ #phase-workflows #phase-topology {grid-row:2;grid-column:1}
+ #phase-workflows #phase-config {grid-row:2;grid-column:2}
+}
+@media(max-width:750px){
+ #phase-workflows {display:flex;flex-direction:column}
+ #phase-workflows>* {width:100%}
+}
+#phase-review-summary {white-space:pre-line;overflow-wrap:anywhere}
+body[data-desktop][data-page=settings] #management > :not(#preferences) {display:none!important}
+#preferences {font-size:14px;color:#47627f}
+#pref-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;margin-top:14px}
+#pref-grid article {min-width:0;border:1px solid #d7e3ef;border-radius:12px;background:white;padding:18px;overflow-wrap:anywhere;scroll-margin-top:16px;box-shadow:0 4px 15px #153b6606}
+#pref-grid article:focus {outline:2px solid #92c9ef}
+#preferences h2 {font-size:18px;color:#142944;margin:0 0 12px}
+#preferences :is(button,select,input){font-size:14px;padding:8px 11px;min-height:36px}
+#preferences .field {margin:9px 0;display:grid;gap:4px;font-size:13px;color:#425f7c}
+#preferences :is(select,input){width:100%;min-width:0}
+#preferences .pref-note,#pref-checked {font-size:13px;line-height:1.45;margin:10px 0;color:#526b84}
+#pref-tabs,#pref-nav,.pref-buttons {display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+#pref-nav button {background:none;border:0;color:#48627e;border-radius:0}
+#pref-nav button[aria-pressed=true] {color:#006bc1;box-shadow:inset 0 -3px #0087e0}
+#pref-message:not(:empty){margin-top:10px;padding:9px 12px;background:#e2f2ff;border-radius:6px}
+#pref-message[data-error=true]{color:#972126;background:#fff0ed}
+#pref-maintenance {margin-top:12px}
+#pref-maintenance summary {cursor:pointer;font-weight:600}
+#preferences :is(#handler-controls,#image-settings){padding:0;border:none;box-shadow:none;margin:0}
+#preferences #image-settings :is(.section-heading,.editor-actions){display:none}
+#preferences #image-settings .parameter-grid{grid-template-columns:1fr;gap:0}
+#preferences #image-settings .priority-strip{margin:6px 0}
+#preferences .history-field b {max-width:68%;font-weight:600}
+#pref-paths b {font:12px/1.45 monospace!important}
+body[data-desktop][data-contrast] {--muted:#263c55;--line:#869bb1;--blue:#005a99;--board:#e6edf5;color:#091d31}
+body[data-desktop][data-contrast] :is(.muted,.pref-note,.history-field,.field-hint,.section-copy,#preferences .field,small){color:#233e59!important}
+body[data-desktop][data-contrast] :is(.panel,#pref-grid article,select,input,.secondary,.history-field){border-color:#8297ad!important}
+@media(max-width:1050px){#pref-grid{grid-template-columns:minmax(0,1fr)}}
+body[data-desktop] .dataset-detail legend::before {background-position:96% 50%}
+body[data-desktop] :is(#pref-grid article,#history-list,#phase-topology,#source-list,#source-quality) h2:first-child::before {
+  content:"";display:inline-block;width:25px;height:25px;margin-right:8px;vertical-align:middle;
+  background:url('/console/art/workspace.png') var(--accent-icon,var(--section-icon)) / 320% 320% no-repeat;
+}
+#pref-runtime {--accent-icon:4% 5%}
+#pref-storage {--accent-icon:96% 50%}
+#pref-appearance {--accent-icon:4% 50%}
+#source-quality {--accent-icon:49% 50%}
+body[data-desktop] :is(button,a.secondary,a.primary):focus-visible {outline:3px solid #2284c6;outline-offset:2px}
+body[data-desktop] button:disabled {cursor:not-allowed}
 </style>
 </head>
 <body>
@@ -807,7 +1090,7 @@
           <div class="phase-actions" aria-label="Start a forecast">
             <article class="panel"><h2>Run Demo</h2><p>Use one sample from a local CMA Radar folder.</p><a class="primary" href="#orders/demo">Set up demo</a></article>
             <article class="panel"><h2>New Workflow</h2><p>Choose your data, time windows and forecast models.</p><a class="secondary" href="#orders/new">Create workflow</a></article>
-            <article class="panel"><h2>Open Latest Forecast</h2><p id="latest-product-hint" role="status">Looking for saved forecast products…</p><a class="secondary" id="latest-product-link" hidden>Open Visualise</a></article>
+            <article class="panel"><h2>Latest forecast</h2><p id="latest-product-hint" role="status">Looking for saved forecast products…</p><a class="secondary" id="latest-product-link" hidden>Open visualization</a></article>
           </div>
           <div class="phase-overview-detail">
             <article class="panel"><h2>Recent workflows</h2><div id="recent-workflows" role="status">Loading workflows…</div></article>
@@ -815,15 +1098,19 @@
           </div>
           <div class="overview-grid">
             <article class="overview-card"><div class="overview-copy"><span>Docker Engine</span><strong id="desktop-docker">Checking…</strong><small id="desktop-engine">Connecting to the local engine</small></div></article>
-            <article class="overview-card"><div class="overview-copy"><span>Compute</span><strong id="desktop-compute"></strong><small>GPU availability depends on the model and Docker host</small></div></article>
-            <article class="overview-card"><div class="overview-copy"><span>Models</span><strong id="desktop-model-count">Checking…</strong><small>Catalog entries by data source</small></div></article>
-            <article class="overview-card"><div class="overview-copy"><span>Latest forecast</span><strong id="desktop-latest">Checking…</strong><small id="desktop-latest-status"></small></div></article>
+            <article class="overview-card" hidden><div class="overview-copy"><span>Compute</span><strong id="desktop-compute"></strong><small>GPU availability depends on the model and Docker host</small></div></article>
+            <article class="overview-card"><div class="overview-copy"><span>Models</span><strong id="desktop-model-count">Checking…</strong><small>Unique models · ready on at least one source</small></div></article>
           </div>
           <p class="workflow-note" id="desktop-workflow-status" role="status"></p>
         </div>
         <div id="dashboard-error" role="status"></div>
         <div id="dashboard-activity" class="dashboard-columns" hidden>
           <section class="panel dashboard-panel" aria-labelledby="current-work-title">
+            <div id="overview-preview" hidden>
+              <div class="section-heading"><h2>Latest forecast visualization</h2><a id="overview-open" hidden>Open visualization →</a></div>
+              <p id="overview-issue" role="status"></p>
+              <div id="overview-map" hidden></div>
+            </div>
             <div class="section-heading"><h2 id="current-work-title">Current work</h2></div>
             <ul id="dash-running" class="activity-list"></ul>
           </section>
@@ -850,13 +1137,67 @@
         </section>
       </section>
       <section id="model-hub" class="panel" aria-labelledby="model-hub-title">
-        <div class="section-heading"><h2 id="model-hub-title">Compatible models</h2></div>
-        <p class="muted" id="model-hub-help">Choose a data source and model to start a forecast. Runtime readiness is checked when you start a run.</p>
+        <h2 class="sr-only" id="model-hub-title">Forecast models</h2>
+        <div class="history-tools">
+          <div id="hub-tabs" role="group" aria-label="Model views"><button value="all">All resources</button><button value="installed">Installed</button><button value="compatible">Compatible</button></div>
+          <button class="primary" id="hub-check">Check resources</button>
+        </div>
+        <div class="hub-filters">
+          <label>Data compatibility<select id="hub-source"></select></label>
+          <label>Task<select id="hub-task"><option value="">All tasks</option><option>Precipitation nowcast</option><option>Extrapolation</option></select></label>
+          <label>Status<select id="hub-state"><option value="">All statuses</option><option value="ready">Ready</option><option value="installable">Available to install</option><option value="needs_weights">Weight file needed</option><option value="preparing">Preparing</option><option value="unavailable">Docker unavailable</option><option value="unknown">Status unknown</option></select></label>
+        </div>
+        <div class="history-tools"><b id="hub-count" role="status"></b><small>Local catalogue · Remote sync and offline bundle import are unavailable.</small></div>
+        <dialog id="hub-dialog" aria-labelledby="hub-detail-title"><div class="history-tools"><h2 id="hub-detail-title"></h2><button class="secondary" id="hub-close">Close</button></div><div id="hub-detail"></div></dialog>
+        <p class="muted" id="model-hub-help">Ready means local resources are present. Forecast skill and regional suitability require separate validation.</p>
         <div id="model-hub-status" role="status"></div>
         <div id="model-catalog" class="model-catalog"></div>
       </section>
       <section id="management" class="settings-page" aria-labelledby="management-title">
         <div class="page-intro"><h2 id="management-title">Local configuration</h2><p>Choose container images, point datasets at local folders, and control the handler process.</p></div>
+        <div id="preferences" hidden>
+          <div class="history-tools">
+            <div id="pref-nav" role="group" aria-label="Settings sections">
+              <button value="runtime">Runtime</button><button value="storage">Storage</button><button value="appearance">Appearance</button><button value="updates">Updates</button>
+            </div>
+            <button id="pref-save" class="primary" disabled>Save settings</button>
+          </div>
+          <div id="pref-message" role="status"></div>
+          <div id="pref-grid">
+            <article id="pref-runtime" tabindex="-1">
+              <h2>Execution environment</h2>
+              <div id="pref-health"></div>
+              <p class="pref-note" id="pref-recovery"></p>
+              <div class="pref-buttons"><button class="primary" id="pref-check">Run system check</button><span id="pref-checked"></span></div>
+              <details id="pref-maintenance"><summary>Handler controls &amp; runtime paths</summary>
+                <p class="pref-note">Quitting Desktop closes the app. Stop Handler also stops local automation. Reopen Desktop to start the service again.</p>
+              </details>
+            </article>
+            <article id="pref-storage" tabindex="-1">
+              <h2>Storage &amp; resource locations</h2>
+              <div id="pref-paths"></div>
+              <label class="field">Local weight source<input id="pref-weights" readonly placeholder="No folder configured"></label>
+              <div class="pref-buttons"><button id="pref-choose" class="secondary">Choose folder…</button><button id="pref-clear" class="secondary">Clear path</button><button id="pref-runs" class="secondary">Open outputs</button></div>
+              <p class="pref-note">The launcher manages storage paths. Clearing the weight source keeps cached files.</p>
+              <a href="#data">Manage observation folders →</a>
+            </article>
+            <article id="pref-appearance" tabindex="-1">
+              <h2>Appearance &amp; locale</h2>
+              <label class="field">Language<select disabled><option>English</option></select></label>
+              <label class="field">Run history time<select id="pref-time"><option value="UTC">UTC (default)</option><option value="local">Local time</option></select></label>
+              <label class="field">Theme<select id="pref-theme"><option value="light">Light</option><option value="contrast">Light · high contrast</option></select></label>
+              <p class="pref-note">Observation times, forecast issue times and date filters stay in UTC. Map controls are available in Visualization.</p>
+              <button id="pref-reset" class="secondary">Restore display defaults</button>
+            </article>
+            <article id="pref-updates" tabindex="-1">
+              <h2>Network, updates &amp; support</h2>
+              <div id="pref-registry"></div>
+              <div id="pref-build"></div>
+              <p class="pref-note">Automatic updates and log cleanup are unavailable. Diagnostics include version and health information only. No logs, credentials, paths or observations are exported.</p>
+              <div class="pref-buttons"><button class="secondary" id="pref-export">Export diagnostics</button><button class="secondary" disabled title="No signed update service is configured">Check updates</button></div>
+            </article>
+          </div>
+        </div>
         <div id="local-settings" class="settings-stack">
           <section class="panel settings-section" id="image-settings" aria-labelledby="image-settings-title">
             <div class="section-heading"><div><h2 id="image-settings-title">Container images</h2><p class="section-copy">Select the registry used for model and diagnostics images.</p></div></div>
@@ -870,7 +1211,22 @@
           </section>
           <section id="dataset-settings" class="panel settings-section" aria-labelledby="data-settings-title">
             <div class="section-heading"><div><h2 id="data-settings-title" tabindex="-1">Dataset folders</h2><p class="section-copy">Map each dataset to its local observation directory. Clearing a folder removes the association; files stay on this machine.</p></div></div>
+            <div id="source-failure" role="alert"></div>
             <fieldset id="data-settings-fields" disabled><legend class="sr-only">Dataset folders</legend>
+              <div id="source-board" hidden>
+                <div class="history-tools"><div id="source-tabs" role="group" aria-label="Source views"><button value="configured">Configured sources</button><button value="readers">Available readers</button><button value="quality">Data quality</button></div><button id="source-add" class="primary">Add data source</button></div>
+                <dialog id="source-picker"><h2>Add data source</h2><label class="field">Select a reader<select id="source-reader"></select></label><p>Choose a local folder, then save it to enable checks. Each reader has one folder.</p><div class="history-actions"><button class="secondary" id="source-cancel">Cancel</button><button class="primary" id="source-pick">Choose folder…</button></div></dialog>
+                <div class="history-grid">
+                  <article id="source-list"><h2 id="source-list-title">Data sources</h2>
+                    <div class="source-scroll"><table><thead><tr><th>Source</th><th>Variable</th><th>Cadence</th><th>State</th></tr></thead><tbody id="source-body"></tbody></table></div>
+                    <div id="source-current"></div>
+                    <small>Scan reads local filenames recursively and decodes the latest CREF BIN. Hidden items and symbolic links are skipped.</small>
+                    <div class="history-actions"><button id="source-scan" class="secondary">Scan directory</button><button id="source-refresh" class="secondary">Refresh status</button></div>
+                  </article>
+                  <article><h2 id="source-editor-title">Reader details</h2><div id="source-editor"></div><div id="source-meta"></div><small id="source-hint"></small></article>
+                </div>
+                <div class="history-grid history-bottom"><article><h2>Sample preview</h2><div id="source-preview"></div></article><article id="source-quality"><h2>Availability &amp; quality</h2><div id="source-checks" role="status"></div></article></div>
+              </div>
               <div class="folder-browser"><div id="dataset-list" role="group" aria-label="Datasets"></div><div id="dataset-rows"></div></div>
             </fieldset>
             <template id="dataset-row"><fieldset class="dataset-detail">
@@ -945,10 +1301,31 @@
               <label id="forecast-compare-control" hidden><input type="checkbox" id="forecast-compare"> Compare models on these same windows</label>
               <div id="forecast-model-readiness" role="status" hidden></div>
             </fieldset>
-            <fieldset id="order-region" hidden><legend>Region centre</legend><div class="parameter-grid">
+            <fieldset id="order-region" hidden><legend>Forecast Domain</legend><div class="parameter-grid">
               <div class="field"><label for="order-lon">Longitude (°E)</label><input id="order-lon" type="number" step="any"></div>
               <div class="field"><label for="order-lat">Latitude (°N)</label><input id="order-lat" type="number" step="any"></div>
-            </div><p class="muted" id="region-hint"></p></fieldset>
+            </div><p class="muted" id="region-hint"></p>
+            <div id="domain-conflict" hidden role="alert">
+              <p>These models require a 384 × 384 km domain. Keep IRENE alone to retain the custom size, or reset the domain.</p>
+              <button type="button" class="secondary" id="reset-domain">Use 384 × 384 km</button>
+            </div>
+            <div id="domain-settings" hidden>
+              <div id="domain-presets" style="display:flex;flex-wrap:wrap;gap:6px;margin:12px 0">
+                <button type="button" class="secondary table-button" data-km="128">128 km</button>
+                <button type="button" class="secondary table-button" data-km="256">256 km</button>
+                <button type="button" class="secondary table-button" data-km="384">384 km</button>
+                <button type="button" class="secondary table-button" data-km="512">512 km</button>
+              </div>
+              <div class="parameter-grid">
+                <div class="field"><label for="domain-width">Width · east–west (km)</label><input id="domain-width" type="number" min="128" max="1024" step="32" value="384"></div>
+                <div class="field"><label for="domain-height">Height · north–south (km)</label><input id="domain-height" type="number" min="128" max="1024" step="32" value="384"></div>
+              </div>
+              <p class="field-hint">Use a square preset or edit each side in 32 km steps (128–1024 km). Larger domains need more memory.</p>
+              <div style="background:#eff7ff;padding:14px;border-radius:10px;display:flex;align-items:center;gap:16px">
+                <div style="width:92px;height:92px;flex:none;display:grid;place-items:center"><div id="domain-shape" aria-hidden="true" style="display:grid;place-items:center;background:#cbe9ff;border:1px solid #0677ba;color:#005a95">+</div></div>
+                <strong id="domain-info" role="status"></strong>
+              </div>
+            </div></fieldset>
             <fieldset id="model-parameters"><legend>Model parameters</legend><div class="parameter-grid" id="order-fixed"></div><p class="field-hint">Fixed by the model contract. Not editable for this order.</p></fieldset>
             <div class="diagnostics-heading" id="order-diagnostics-heading"><h3>Diagnostics</h3><p class="muted">Optional post-processing. Each diagnostic uses only this order's inference models.</p></div>
             <div id="order-diagnostics"></div>
@@ -993,14 +1370,21 @@
           <button class="primary" type="button" id="new-trigger" data-icon="add" disabled>New trigger</button>
         </div>
         <p id="trigger-no-orders" hidden><a href="#orders/new">Create a saved order</a> to add a trigger.</p>
+        <div id="automation-storage" hidden>
+          <div><strong>Forecast storage</strong><code id="automation-path"></code>
+          <span class="muted">Each run has its own folder. Keep NiB running to check for new data.</span></div>
+          <button id="automation-open" type="button" class="secondary" hidden>Open folder</button>
+          <a href="#history" class="secondary table-button">View runs</a>
+        </div>
         <div id="triggers-error"></div>
         <dialog class="panel editor-dialog trigger-dialog" id="trigger-dialog" aria-labelledby="trigger-form-title">
           <div class="dialog-head"><h3 id="trigger-form-title">New trigger</h3><button id="trigger-close" class="secondary table-button" type="button">Close</button></div>
           <form class="trigger-form" id="trigger-form">
           <label class="field">
-            <span>Saved order</span>
+            <span id="automation-workflow-label">Saved order</span>
             <select id="trigger-package" required></select>
           </label>
+          <div id="trigger-explain" hidden></div>
           <fieldset><legend>Run when</legend><div class="trigger-modes">
             <label><input type="radio" name="condition" value="new_data" checked>New data arrives</label>
             <label><input type="radio" name="condition" value="interval">Fixed interval</label>
@@ -1035,6 +1419,7 @@
           </label>
           </details>
           <div class="form-actions">
+            <div id="trigger-form-error" role="alert"></div>
             <button class="primary" id="trigger-add" type="submit">Add trigger</button>
             <button class="secondary" id="trigger-cancel" type="button">Cancel</button>
           </div>
@@ -1091,6 +1476,22 @@
         </div>
         <div id="runs-empty" hidden></div>
         <div class="form-actions paging" aria-label="Run history pages"><button id="runs-prev" class="secondary" type="button" disabled>Previous</button><span id="runs-page" role="status"></span><button id="runs-next" class="secondary" type="button" disabled>Next</button></div>
+        <div id="runs-board" hidden>
+          <div class="history-tools"><div id="history-tabs" role="group" aria-label="Run status"></div><a class="primary" href="#orders/new">New run</a></div>
+          <details id="history-tools"><summary>Workflow, model and date filters</summary></details>
+          <div id="history-feedback" role="status"></div>
+          <div class="history-grid">
+            <article id="history-list"><h2>Run history</h2>
+              <div style="overflow:auto"><table><thead><tr><th>ID</th><th>Workflow</th><th>Start (UTC)</th><th>Status</th><th>Elapsed</th></tr></thead><tbody id="history-body"></tbody></table></div>
+              <p id="history-none" hidden>No matching runs. Change filters or start a new run.</p>
+            </article>
+            <article><h2>Execution details</h2><div id="history-info"></div></article>
+          </div>
+          <div class="history-grid history-bottom">
+            <article><h2>Run summary</h2><div id="history-summary"></div></article>
+            <article><h2>Logs &amp; outputs</h2><div id="history-products"></div><pre id="history-tail"></pre></article>
+          </div>
+        </div>
         <section id="run-inspector" aria-labelledby="run-title" hidden>
           <a id="desktop-back-results" href="#history" class="secondary table-button" hidden>Back to forecast results</a>
           <h3 id="run-title" tabindex="-1">Run details</h3>
@@ -1100,7 +1501,7 @@
           <div id="run-summary"></div>
           <section id="desktop-run-result" hidden aria-label="Forecast result">
             <div class="desktop-result-toolbar" role="group" aria-label="Result view">
-              <button class="secondary" type="button" data-result-view="map" aria-pressed="true">Map</button>
+              <button class="secondary" type="button" data-result-view="map" aria-pressed="true">Visualization</button>
               <button class="secondary" type="button" data-result-view="comparison" aria-pressed="false">Forecast Comparison</button>
               <button class="secondary" type="button" data-result-view="metrics" aria-pressed="false">Verification</button>
               <button class="secondary" type="button" data-result-view="logs" aria-pressed="false">Logs</button>
@@ -1112,7 +1513,7 @@
               <button id="desktop-comparison-retry" class="secondary" type="button" hidden>Retry comparison</button>
               <div id="desktop-comparison-map"></div>
             </div>
-            <iframe id="desktop-result-frame" title="Forecast map and verification" hidden></iframe>
+            <iframe id="desktop-result-frame" title="Forecast visualization and verification" hidden></iframe>
             <pre id="desktop-result-log" class="config-output" hidden></pre>
             <button id="desktop-result-diagnostics" class="secondary" type="button" hidden>Configure diagnostics</button>
           </section>
@@ -1220,6 +1621,7 @@ async function loadStatus() {
     const status = await api("/v1/status", { signal: AbortSignal.timeout(8000) });
     if (lifecycle === "stopped" || lifecycle === "stopping") return;
     lastStatus = status;
+    if (desktopMode) { settingsOnline = true; paintPreferences(); }
     dockerReady = Boolean(status.docker?.ok);
     if (desktopMode) {
       $("desktop-docker").textContent = dockerReady ? "Ready" : "Not ready";
@@ -1253,6 +1655,7 @@ async function loadStatus() {
   } catch (cause) {
     if (lifecycle === "stopped" || lifecycle === "stopping") return;
     if (desktopMode) {
+      settingsOnline = false; paintPreferences();
       $("desktop-docker").textContent = "Unknown";
       $("desktop-engine").textContent = "Handler unreachable";
       $("desktop-workflow-status").textContent = "Reconnect to the local Handler.";
@@ -1293,6 +1696,7 @@ async function loadOrders() {
   }
   loading.hidden = true;
   paintOrders(); paintTriggerOrderOptions();
+  if (currentPage === "triggers") paintTriggerRows();
 }
 function orderMeta(label, value) {
   const item = el("span");
@@ -1315,6 +1719,7 @@ function paintOrders() {
   for (const order of savedOrders) {
     const card = el("article");
     card.className = "order-card";
+    if (desktopMode) card.dataset.workflow = order.order_id || order.package_id;
     if (order.error) card.classList.add("order-card--error");
     const main = el("div"); main.className = "order-main";
     const titleRow = el("div"); titleRow.className = "order-title-row";
@@ -1355,6 +1760,7 @@ function paintOrders() {
     rows.push(card);
   }
   paint("orders-body", "orders-wrap", "orders-empty", rows, emptyOrdersBlock());
+  if (desktopMode) updateWorkflowIdentity();
 }
 
 function noteBlock(message) {
@@ -1368,9 +1774,11 @@ async function loadRuns() {
   const loading = document.getElementById("runs-loading");
   let page;
   const generation = ++runsGeneration;
-  const query = new URLSearchParams({ limit: String(runPageSize), offset: String(runOffset) });
+  const query = new URLSearchParams({ limit: String(runPageSize()), offset: String(runOffset) });
   if (runOrderFilter) query.set("order_id", runOrderFilter);
   if (desktopMode) applyDesktopRunFilters(query);
+  const board = desktopMode && currentPage === "history" && !selectedRunId;
+  if (board) query.set("summary","1");
   try { page = await api("/v1/runs?" + query); }
   catch (cause) {
     if (generation !== runsGeneration) return;
@@ -1383,8 +1791,9 @@ async function loadRuns() {
   loading.hidden = true;
   const runs = page.runs || [];
   $("runs-prev").disabled = runOffset === 0;
-  $("runs-next").disabled = page.total !== undefined ? runOffset + runs.length >= page.total : runs.length < runPageSize;
+  $("runs-next").disabled = page.total !== undefined ? runOffset + runs.length >= page.total : runs.length < runPageSize();
   $("runs-page").textContent = runs.length ? (runOffset + 1) + "–" + (runOffset + runs.length) + (page.total !== undefined ? " of " + page.total : "") : "No runs on this page";
+  if (board) { paintRunsBoard(page); return; }
   const rows = [];
   for (const run of runs) {
     const job = run.job || {};
@@ -1412,7 +1821,7 @@ async function loadRuns() {
         const actions = el("div"); actions.className = "cell-actions";
         const report = reportEntry(run);
         if (report || desktopMode) {
-          const label = desktopMode ? (currentPage === "history" ? "Open run" : currentPage === "verification" ? "Open verification" : "Open map") : "Results";
+          const label = desktopMode ? (currentPage === "history" ? "Open run" : currentPage === "verification" ? "Open verification" : "Open visualization") : "Results";
           const link = el("a", label);
           link.className = "primary table-button row-link";
           if (desktopMode) link.href = "#" + currentPage + "/run/" + encodeURIComponent(run.id);
@@ -1760,7 +2169,7 @@ let editorBusy = false;
 let editorGeneration = 0;
 let runOffset = 0;
 let runOrderFilter = "";
-const runPageSize = 50;
+function runPageSize() { return desktopMode && currentPage === "history" ? 7 : 50; }
 let runsGeneration = 0;
 let selectedRunId = null;
 let runInFlight = false;
@@ -1776,7 +2185,9 @@ function discardDraft() {
 }
 function syncEditorActions() {
   const saved = selectedOrder && !selectedOrder.read_only && selectedOrder.source === "saved";
+  const previouslyDisabled = $("order-fields").disabled;
   $("order-fields").disabled = editorBusy || !orderOptions || Boolean(selectedOrder?.read_only);
+  if (desktopMode && $("order-editor").open && previouslyDisabled !== $("order-fields").disabled) syncDesktopForecastSummary();
   $("save-defaults").disabled = editorBusy || !orderOptions || Boolean(selectedOrder?.read_only);
   $("validate-order").disabled = $("save-defaults").disabled;
   $("preflight-order").disabled = $("save-defaults").disabled || preflightBusy;
@@ -1787,18 +2198,15 @@ function syncEditorActions() {
 }
 function markOrderDirty() {
   editorDirty = true; editorGeneration++;
+  if (desktopMode) updateWorkflowIdentity();
   invalidatePreflight();
   $("editor-status").textContent = desktopMode ? "" : "Unsaved changes. Save settings before starting a new run.";
   syncEditorActions();
 }
 async function loadOrderOptions() {
   try {
-    const options = await api("/v1/order-options");
+    const options = await api(desktopMode ? "/v1/order-options?catalog=1" : "/v1/order-options");
     if (!options.data?.length) throw new Error("No supported data sources are configured");
-    if (desktopMode && options.desktop_unavailable_models?.length) {
-      // The DPC ensemble stages are not independent forecast choices.
-      options.data = options.data.filter(data => data.id !== "dpc_sri_geotiff");
-    }
     orderOptions = options;
     $("order-data").replaceChildren(...orderOptions.data.map(data => {
       const option = el("option", data.name || data.id); option.value = data.id; return option;
@@ -1826,7 +2234,15 @@ function windowLabel(time) {
   return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", timeZone: "UTC", hour12: false });
 }
 
+function windowForecastOnly(row, models) {
+  const echo = models.length === 1 && models[0] === "irene";
+  return (echo ? (row.echo_target_available ?? row.target_available) : row.target_available) === false;
+}
+function windowStatus(row, models) {
+  return row.ready === false ? "not ready" : windowForecastOnly(row, models) ? "forecast only" : "ready";
+}
 function paintWindowsForEvent(eventId, selected) {
+  const models = checked("inference-models");
   const holder = $("order-starts"); holder.replaceChildren();
   const rows = sampleWindows.filter(item => item.event_id === eventId);
   rows.sort((a, b) => {
@@ -1843,7 +2259,7 @@ function paintWindowsForEvent(eventId, selected) {
     const input = el("input"); input.type = "checkbox"; input.name = "sample-start"; input.value = row.context_start_time;
     input.checked = selected.has(row.context_start_time); input.disabled = row.ready === false;
     const time = el("span", windowLabel(row.context_start_time));
-    const meta = el("small", row.ready === false ? "not ready" : "ready");
+    const meta = el("small", windowStatus(row, models));
     label.append(input, time, meta); holder.append(label);
   }
   if (!holder.querySelector('input[name="sample-start"]:checked')) {
@@ -2068,7 +2484,9 @@ function diagnosticFields(holderId, prefix, models, config, data) {
       choices(modelList, prefix + "-" + kind + "-models", models, config[kind]?.models || models.map(model => typeof model === "string" ? model : model.id));
       if (desktopMode && prefix === "defaults") {
         for (const input of modelList.querySelectorAll("input")) {
-          input.dataset.preferred = String(input.checked);
+          // A saved diagnostic subset applies only to the original inference set.
+          // Newly added models participate by default until explicitly deselected.
+          input.dataset.preferred = String(input.checked || !config.models?.includes(input.value));
           input.addEventListener("change", () => { input.dataset.preferred = String(input.checked); });
         }
       }
@@ -2087,7 +2505,10 @@ function diagnosticFields(holderId, prefix, models, config, data) {
       const methodActions = el("div"); methodActions.className = "choice-actions";
       for (const [label, value] of [["Select all", true], ["Clear", false]]) {
         const button = el("button", label); button.type = "button"; button.className = "secondary table-button";
-        button.addEventListener("click", () => { for (const box of methodList.querySelectorAll("input")) box.checked = value; });
+        button.addEventListener("click", () => {
+          for (const box of methodList.querySelectorAll("input")) box.checked = value;
+          methodList.dispatchEvent(new Event("change", { bubbles: true }));
+        });
         methodActions.append(button);
       }
       metrics.append(methodList, methodActions); fields.append(metrics);
@@ -2100,12 +2521,18 @@ function diagnosticFields(holderId, prefix, models, config, data) {
         tokenField({ id: prefix + "-half_windows", title: "Half-window sizes (grid cells)", values: config.verification?.half_windows?.length ? config.verification.half_windows : [0, 2], min: 0, max: 16, integers: true, hint: "Whole numbers 0 to 16; used by FSS." })
       );
       fields.append(grid);
+      if (desktopMode && prefix === "defaults") {
+        const parameters = el("details");
+        parameters.className = "diagnostic-details";
+        parameters.append(el("summary", "Metrics and thresholds"), metrics, grid);
+        fields.append(parameters);
+      }
     } else {
       const hint = el("p", "Display layers and playback are configured in the results viewer."); hint.className = "field-hint"; fields.append(hint);
     }
     const setEnabled = () => { fields.disabled = !enabled.checked; group.dataset.enabled = String(enabled.checked); };
     enabled.addEventListener("change", setEnabled); setEnabled();
-    if (kind === "verification") {
+    if (kind === "verification" && !(desktopMode && prefix === "defaults")) {
       const details = el("details"); details.className = "diagnostic-details";
       details.append(el("summary", "Parameters"), fields); group.append(details);
     } else {
@@ -2163,6 +2590,7 @@ function populateDataFields(order) {
   if (!data) throw new Error("This data source is not available locally.");
   renderInferenceModels(order);
   $("order-region").hidden = !data.region;
+  for (const axis of ["width","height"]) $("domain-" + axis).value = order.region?.[axis + "_km"] ?? 384;
   for (const axis of ["lon", "lat"]) {
     const input = $("order-" + axis); input.required = Boolean(data.region); input.disabled = !data.region;
     if (data.region) {
@@ -2186,6 +2614,11 @@ function populateDataFields(order) {
 }
 function syncDiagnosticModels() {
   const models = checked("inference-models");
+  const rows = new Map(sampleWindows.map(row => [row.context_start_time, row]));
+  for (const input of $("order-starts").querySelectorAll('input[name="sample-start"]')) {
+    const row = rows.get(input.value);
+    if (row) input.closest("label").querySelector("small").textContent = windowStatus(row, models);
+  }
   for (const kind of ["verification", "visualization"]) {
     for (const input of document.querySelectorAll('input[name="defaults-' + kind + '-models"]')) {
       const selected = models.includes(input.value);
@@ -2199,6 +2632,9 @@ function syncDiagnosticModels() {
 }
 function showOrder(detail, draft, { lockDraftData = true, demo = false } = {}) {
   if (desktopMode) {
+    boardStep = "all";
+    workflowMode("Basic");
+    $("order-editor").scrollTop = 0;
     desktopDemo = demo;
     $("phase-demo-status").hidden = !demo;
     $("phase-demo-status").textContent = demo ? "Use a local CMA Radar folder. Demo data is not bundled." : "";
@@ -2248,17 +2684,37 @@ async function openOrder(summary) {
     showOrder(detail); $("order-event").focus({ preventScroll: true });
   } catch (cause) { showActionError("Could not load order: " + cause.message); }
 }
-function readOrder() {
+function readOrder(forWorkflow = false) {
+  if (desktopMode && !$("domain-conflict").hidden) {
+    inspectStep("domain");
+    throw new Error("Resolve the forecast domain before saving or running.");
+  }
+  if (desktopMode && !$("domain-settings").hidden && ["width","height"].some(k => !$("domain-" + k).validity.valid)) {
+    inspectStep("domain");
+    throw new Error("Enter a width and height from 128 to 1024 km in steps of 32 km.");
+  }
   if (!$("order-form").reportValidity()) return null;
   const models = checked("inference-models");
   if (!models.length) throw new Error("Choose at least one inference model.");
+  if (desktopMode) {
+    const source = orderOptions.data.find(d => d.id === $("order-data").value);
+    if (!source || models.some(id => !source.models.some(m => m.id === id))) throw new Error("Choose models compatible with the selected data source.");
+  }
   const starts = checked("sample-start");
   if (!starts.length) throw new Error("Choose at least one sample window.");
   if (starts.length > orderOptions.max_batch_samples) throw new Error("Too many sample windows; maximum " + orderOptions.max_batch_samples + ".");
+  if (!forWorkflow && desktopMode && $("defaults-verification")?.checked &&
+      sampleWindows.some(row => starts.includes(row.context_start_time) && windowForecastOnly(row, models))) {
+    throw new Error("For automatic verification later, save this workflow and use Automation. For a manual run, choose a complete window or remove Verification.");
+  }
   const event = $("order-event").value;
   if (!event) throw new Error("Choose an event with available windows.");
   const order = { schema_version: "nib.order.v1", order_id: $("order-id").value.trim(), data_id: $("order-data").value, event_id: event, sample_starts: starts, models, ...readDiagnostics("defaults", models) };
   if (!$("order-region").hidden) order.region = { center_lon: Number($("order-lon").value), center_lat: Number($("order-lat").value) };
+  if (order.region && models.length === 1 && models[0] === "irene") {
+    const width = Number($("domain-width").value), height = Number($("domain-height").value);
+    if (width !== 384 || height !== 384) Object.assign(order.region, {width_km:width, height_km:height, resolution_km:1});
+  }
   return order;
 }
 function validationCard(order) {
@@ -2278,7 +2734,7 @@ async function submitOrder(validateOnly) {
   const button = validateOnly ? $("validate-order") : $("save-defaults");
   const label = button.textContent;
   try {
-    const order = readOrder(); if (!order) return;
+    const order = readOrder(true); if (!order) return;
     editorBusy = true; editorGeneration++; syncEditorActions();
     button.disabled = true; button.classList.add("is-busy"); button.textContent = validateOnly ? "Validating…" : "Saving…";
     const body = { order };
@@ -2414,6 +2870,7 @@ let triggersCache = [];
 let editingTriggerId = "", triggerSaving = false;
 function openTriggerForm(packageId, trigger = null) {
   if (triggerSaving) return;
+  if (desktopMode) $("automation-workflow-label").textContent = "Saved workflow";
   editingTriggerId = trigger?.id || "";
   if (!$("trigger-dialog").open) $("trigger-dialog").showModal(); $("trigger-form").reset(); $("trigger-options").open = !!trigger; paintTriggerOrderOptions();
   if (packageId) $("trigger-package").value = packageId;
@@ -2436,7 +2893,7 @@ function closeTriggerForm() {
   showTriggerError(""); $("new-trigger").focus();
 }
 
-const TRIGGER_CHECK_LABELS = { skipped: "No new run", busy: "Run already active", failed: "Check failed" };
+const TRIGGER_CHECK_LABELS = { waiting: "Waiting for a complete window", skipped: "No newer window", busy: "Run already active", failed: "Check failed" };
 
 function triggerWhenLabel(trigger) {
   if (trigger.kind === "new_data") return "New data · checks every " + trigger.poll_seconds + " sec";
@@ -2461,6 +2918,11 @@ function triggerState(trigger) {
     const when = el("span", "Last triggered " + formatTime(trigger.last_fired_at));
     when.className = "trigger-flag";
     box.append(when);
+  }
+  if (trigger.last_start) {
+    const last = el("span", "Last input start " + formatTime(trigger.last_start));
+    last.className = "trigger-flag";
+    box.append(last);
   }
   const check = TRIGGER_CHECK_LABELS[trigger.last_outcome];
   if (check && trigger.last_poll_at) {
@@ -2488,13 +2950,19 @@ function triggerState(trigger) {
   return box;
 }
 
+function runDetailHref(id) {
+  return (desktopMode ? "#history/run/" : "#orders/run/") + encodeURIComponent(id);
+}
+
 function triggerRow(trigger) {
   const row = document.createElement("tr");
   const identity = el("div");
   identity.append(identityCode(trigger.id), el("span", trigger.enabled ? "Enabled" : "Paused"));
   const actions = el("div");
   actions.className = "cell-actions";
-  const fire = el("button", "Run now");
+  const usesLatest = trigger.start_source !== "order";
+  const fire = el("button", usesLatest ? "Check now" : "Run now");
+  fire.title = usesLatest ? "Check once and run only new windows, even when paused." : "Run the saved time window once.";
   fire.className = "secondary table-button";
   fire.type = "button";
   const executable = ordersCache.some(order => order.package_id === trigger.package_id && order.source === "saved" && !order.read_only && !order.error);
@@ -2515,7 +2983,7 @@ function triggerRow(trigger) {
   actions.append(edit, toggle, fire);
   if (trigger.last_run_id) {
     const run = el("a", "View last run"); run.className = "secondary table-button";
-    run.href = "#orders/run/" + encodeURIComponent(trigger.last_run_id);
+    run.href = runDetailHref(trigger.last_run_id);
     actions.append(run);
   }
   remove.className = "delete-trigger table-button";
@@ -2550,6 +3018,13 @@ async function loadTriggers() {
   try {
     const page = await api("/v1/triggers");
     triggersCache = page.triggers || [];
+    $("automation-storage").hidden = !desktopMode || !page.runs_dir;
+    $("automation-path").textContent = page.runs_dir || "";
+    $("automation-open").hidden = !window.nibDesktop?.openRuns;
+    $("automation-open").onclick = async () => {
+      try { await window.nibDesktop.openRuns(); }
+      catch (error) { showTriggerError("Could not open the forecast folder. " + error.message); }
+    };
     errorBox.replaceChildren();
   } catch (cause) {
     loading.hidden = true;
@@ -2563,14 +3038,70 @@ async function loadTriggers() {
   note("triggers-note", triggersCache.length ? String(triggersCache.length) : "");
   paintTriggerRows();
 }
+function radarActivity(trigger) {
+  const radar = trigger.radar || {};
+  const row = el("tr"), cell = el("td"), block = el("div");
+  cell.colSpan = 5;
+  block.className = "radar-status";
+  const folder = el("div");
+  folder.append(el("strong", "Watching folder · includes subfolders"), el("code", radar.folder || "No folder selected"));
+  const change = el("a", "Data Sources");
+  change.href = "#data";
+  folder.append(change);
+  const field = (title, value) => {
+    const box = el("div");
+    box.append(el("span", title), el("strong", value));
+    return box;
+  };
+  const utc = value => value ? formatTime(value) : "—";
+  const pending = trigger.pending_checks?.length || 0;
+  const verification = pending ? pending + " pending" : trigger.verified_run ? "Completed" : "—";
+  const status = field("Verification", verification);
+  if (pending) {
+    const oldest = el("a", "Oldest pending run");
+    oldest.href = runDetailHref(trigger.pending_checks[0].run);
+    status.append(oldest);
+  }
+  if (trigger.verified_run) {
+    const link = el("a", "Last verified run");
+    link.href = runDetailHref(trigger.verified_run);
+    status.append(link);
+  }
+  block.append(folder, field("Latest radar", utc(radar.latest)), field(["failed","queued","running"].includes(trigger.run_status) ? "Last requested start" : "Latest forecast start", utc(trigger.last_init)), status);
+  let reason;
+  if (!trigger.enabled) reason = "Paused. Automatic checks and pending verification resume when enabled.";
+  else if (trigger.last_error) reason = "Check failed. See the error below.";
+  else if (!trigger.last_poll_at) reason = "Waiting for the first folder check.";
+  else if (trigger.last_outcome === "started") reason = "Forecast submitted.";
+  else if (radar.incomplete && (!radar.latest || radar.incomplete > radar.latest)) reason = "The file for " + utc(radar.incomplete) + " is incomplete. Waiting for the write to finish.";
+  else if (!radar.latest) reason = "No complete CREF scans found. Waiting for radar files.";
+  else if (radar.missing?.length) reason = "Waiting for a continuous six-scan window. Missing " + radar.missing.map(utc).join(", ") + ".";
+  else if (trigger.last_init && trigger.last_init > radar.latest) reason = "The latest scan is older than the last triggered forecast. Waiting for data after " + utc(trigger.last_init) + ".";
+  else if (trigger.last_outcome === "skipped") reason = "No newer complete window. Copies of the same observation time do not start another forecast.";
+  else reason = "Waiting for six consecutive radar scans.";
+  if (radar.duplicate) reason += " Duplicate scan detected at " + utc(radar.duplicate) + ".";
+  if (trigger.run_status === "failed") reason += " Open the last run to inspect the failure. The same window is not retried automatically.";
+  if (trigger.run_status) reason += " Last run: " + trigger.run_status + ".";
+  if (pending && trigger.enabled) reason += " Verification uses saved forecasts once all matching observations are available.";
+  const note = el("div", reason);
+  note.className = "radar-reason";
+  if (radar.file) note.append(el("code", "Latest file · " + radar.file));
+  if (trigger.verification_error) note.append(noteBlock(trigger.verification_error));
+  block.append(note);
+  cell.append(block);
+  row.append(cell);
+  return row;
+}
+
 function paintTriggerRows() {
   const rows = [];
   let previous = null;
   for (const trigger of [...triggersCache].sort((a, b) => a.package_id.localeCompare(b.package_id))) {
     if (trigger.package_id !== previous) {
-      const row = el("tr"), heading = el("th", "Order: " + trigger.package_id);
+      const row = el("tr"), heading = el("th", (desktopMode ? "Workflow: " : "Order: ") + trigger.package_id);
       heading.colSpan = 5; row.append(heading); rows.push(row); previous = trigger.package_id;
     }
+    if (desktopMode && (trigger.radar?.folder || (trigger.start_source !== "order" && ordersCache.some(order => order.package_id === trigger.package_id && order.data_id === "cma_radar")))) rows.push(radarActivity(trigger));
     rows.push(triggerRow(trigger));
   }
   paint("triggers-body", "triggers-wrap", "triggers-empty", rows, emptyTriggersBlock());
@@ -2601,6 +3132,17 @@ function paintTriggerOrderOptions() {
 function syncTriggerForm() {
   const mode = $("trigger-form").elements.condition.value, scheduled = mode !== "new_data", daily = mode === "daily";
   const orderTime = scheduled && $("trigger-source").value === "order";
+  const order = ordersCache.find(item => item.package_id === $("trigger-package").value);
+  const help = $("trigger-explain");
+  help.hidden = !desktopMode;
+  const scope = $("trigger-window").value === "all"
+    ? "Process new windows from the latest event in batches."
+    : "Use the newest complete window. Older windows are skipped.";
+  const radar = order?.data_id === "cma_radar" ? (order.metrics
+    ? "Six consecutive scans start the forecast. Verification runs automatically when 20 matching observations arrive. Keep this trigger enabled and the input files available."
+    : "CMA Radar needs 6 consecutive scans at 6-minute intervals.") : "";
+  help.textContent = orderTime ? "Repeat the saved workflow times, even if newer data arrives." :
+    [scope, radar, "The first check includes existing data."].filter(Boolean).join(" ");
   for (const [key, visible] of Object.entries({poll: !scheduled, source: scheduled, interval: scheduled && !daily, daily, window: !orderTime})) {
     const input = $("trigger-" + key);
     input.closest("label").hidden = !visible; input.disabled = !visible; input.required = visible;
@@ -2608,7 +3150,7 @@ function syncTriggerForm() {
 }
 
 function showTriggerError(message) {
-  const box = document.getElementById("trigger-action-error");
+  const box = $("trigger-dialog").open ? $("trigger-form-error") : $("trigger-action-error");
   box.replaceChildren(message ? noteBlock(message) : "");
 }
 
@@ -2653,11 +3195,13 @@ async function fireTrigger(id, button) {
   showTriggerError("");
   button.disabled = true;
   const previous = button.textContent;
-  button.textContent = "Running…";
+  button.textContent = previous === "Check now" ? "Checking…" : "Running…";
   try {
     const result = await api("/v1/triggers/" + encodeURIComponent(id) + "/fire", { method: "POST" });
     if (result.last_outcome === "failed") showTriggerError("Run now failed: " + (result.last_error || "see the run log"));
-    else if (result.last_outcome === "skipped") showTriggerError("Nothing new to run: the newest window already ran.");
+    else if (["started", "skipped", "waiting"].includes(result.last_outcome)) {
+      $("trigger-action-error").textContent = result.last_outcome === "started" ? "Forecast submitted. View progress in Runs." : TRIGGER_CHECK_LABELS[result.last_outcome];
+    }
     else if (result.last_outcome === "busy") showTriggerError("Its previous run is still active; try again when it finishes.");
   } catch (cause) {
     showTriggerError("Run now failed: " + cause.message);
@@ -2681,7 +3225,7 @@ async function patchTrigger(id, patch, button) {
 }
 
 async function deleteTrigger(id, button) {
-  if (!window.confirm("Delete trigger " + id + "? The saved order and its runs will be kept.")) return;
+  if (!window.confirm("Delete trigger " + id + "? Pending automatic checks will stop. The saved order and its runs will be kept.")) return;
   showTriggerError("");
   button.disabled = true;
   try {
@@ -2731,7 +3275,7 @@ function renderRunStages(run) {
   if (!stage && !run.status) { holder.hidden = true; return; }
   holder.hidden = false;
   const active = stageIndex(stage, run);
-  const finished = run.status === "succeeded" || stage === "finished";
+  const finished = run.status === "succeeded";
   const failed = run.status === "failed" || run.status === "interrupted";
   const partial = run.status === "partial";
   const diagnosticsRequested = Boolean(run.order?.verification || run.order?.visualization);
@@ -2739,16 +3283,16 @@ function renderRunStages(run) {
     let state = "pending";
     if (finished) state = "done";
     else if (failed) state = index < active ? "done" : index === active ? "failed" : "pending";
-    else if (partial) state = index <= 3 ? "done" : "failed";
+    else if (partial) state = index < 3 && run.inference_status === "succeeded" ? "done" : index === 3 && run.diagnostics_status === "failed" ? "failed" : "pending";
     else if (index < active) state = "done";
     else if (index === active) state = "active";
-    if (index === 3 && !diagnosticsRequested) state = "skipped";
+    if (index === 3 && !diagnosticsRequested && (!run.diagnostics_status || run.diagnostics_status === "not_requested")) state = "skipped";
     const step = el("div"); step.className = "stage-step stage-step--" + state;
     const label = el("span", item.label); label.className = "stage-label";
     const meta = el("span", { done: "done", active: "in progress", failed: "failed", skipped: "not requested", pending: "waiting" }[state]); meta.className = "stage-meta";
     step.append(label, meta); holder.append(step);
   }
-  const now = el("p", finished ? "All stages complete." : (failed ? "Run stopped at " + humanStage(stage) + "." : "Current: " + humanStage(stage)));
+  const now = el("p", finished ? "All requested stages complete." : partial ? "Partial run. Check available products and logs." : (failed ? "Run stopped at " + humanStage(stage) + "." : "Current: " + humanStage(stage)));
   now.className = "stage-now"; holder.append(now);
   const models = run.order?.models || Object.keys(run.forecasts || {});
   if (models.length > 1) {
@@ -2910,6 +3454,11 @@ function datasetRow({id, title}, savedRoot, folderState) {
   row.elements.browse.hidden = !window.nibDesktop?.chooseFolder;
   row.querySelector("legend").textContent = title || id;
   root.value = savedRoot;
+  const dpc = id === "dpc_sri_geotiff";
+  if (desktopMode) { row.elements.inspect.textContent = "Test reader"; row.elements.inspect.className = "primary"; }
+  if (dpc) {
+    row.elements.inspect.textContent = "Check forecast windows";
+  }
   decorateButtons(row);
   function update() {
     const dirty = root.value.trim() !== savedRoot;
@@ -2920,6 +3469,7 @@ function datasetRow({id, title}, savedRoot, folderState) {
     row.elements.save.disabled = !dirty || !root.value.trim();
     row.elements.clear.disabled = !savedRoot;
     row.elements.inspect.disabled = dirty || !savedRoot;
+    if (desktopMode && row.isConnected) paintSources();
     output.hidden = true;
   }
   row.oninput = event => { update(); const dirty = row.hasAttribute("data-dirty"); setFeedback(status, dirty ? "Unsaved folder." : "", dirty ? "pending" : "neutral"); if (event.target === root) invalidatePreflight(); };
@@ -2933,13 +3483,24 @@ function datasetRow({id, title}, savedRoot, folderState) {
         if (chosen) { root.value = chosen; update(); invalidatePreflight(); setFeedback(status, "Folder selected. Save it to use for runs.", "pending"); }
       } else if (action === "inspect") {
         setFeedback(status, "Reading a sample…", "pending");
-        const result = await api("/v1/datasets/" + encodeURIComponent(id) + "/inspect", {method: "POST"});
-        renderInspection(output, result); setFeedback(status, "Inspection complete.", "ok");
+        if (dpc) {
+          const result = await api("/v1/datasets/" + encodeURIComponent(id) + "/samples?limit=1");
+          setFeedback(status, result.total ? result.total + (result.total === 1 ? " forecast window available." : " forecast windows available.") : "Six consecutive five-minute DPC scans are needed.", result.total ? "ok" : "neutral");
+        } else {
+          const result = await api("/v1/datasets/" + encodeURIComponent(id) + "/inspect", {method: "POST"});
+          renderInspection(output, result);
+          setFeedback(status, "Inspection complete.", "ok");
+        }
       } else {
         const path = action === "clear" ? "" : root.value.trim();
         setFeedback(status, path ? "Saving folder…" : "Clearing folder…", "pending");
         const result = await api("/v1/settings", jsonRequest("PATCH", {data_id: id, data_root: path}));
         savedRoot = result?.data_roots?.[id] ?? path; root.value = savedRoot;
+        if (desktopMode) {
+          sourceReports.delete(id);
+          if (settingsCache) settingsCache.data_roots = result.data_roots || {};
+        }
+        if (desktopMode) paintPreferences();
         update(); invalidatePreflight(); setFeedback(status, path ? "Folder saved." : "Folder association cleared.", "ok");
       }
     } catch (cause) { setFeedback(status, "Could not " + action + ": " + cause.message, "error"); }
@@ -2969,11 +3530,11 @@ async function loadSettings() {
     }
     if (list.children.length) ([...list.children].find(item => item.value === previous) || list.firstElementChild).onclick();
     else panels.append(el("p", "No datasets available."));
-    settingsCache = config; $("image-source").value = config.image_source || "auto";
+    settingsCache = config; if (desktopMode) { sourceReports.clear(); paintSources(); settingsLoaded(config); } $("image-source").value = config.image_source || "auto";
     $("image-override").value = config.image_override || ""; previewImagePriority();
     imageSettingsDirty = dataSettingsDirty = false; invalidatePreflight(); $("image-settings-status").textContent = "";
-    $("settings-status").textContent = "Settings loaded from this Handler.";
-  } catch (cause) { $("settings-status").textContent = "Could not load settings: " + cause.message; }
+    $("settings-status").textContent = "Settings loaded from this Handler."; $("source-failure").textContent = "";
+  } catch (cause) { if (desktopMode) { $("source-failure").textContent = cause.message; preferencesMessage("Could not load settings: " + cause.message,true); } $("settings-status").textContent = "Could not load settings: " + cause.message; }
   finally { settingsBusy = false; $("image-settings-fields").disabled = $("data-settings-fields").disabled = !settingsCache; }
 }
 async function saveImageSettings() {
@@ -2997,6 +3558,7 @@ async function controlHandler(action) {
     await api("/v1/control/" + action, { ...jsonRequest("POST", {}), signal: AbortSignal.timeout(10000) });
     if (action === "stop") {
       lifecycle = "stopped"; dockerReady = null;
+      if (desktopMode) { settingsOnline=false; paintPreferences(); }
       $("handler-health").textContent = $("status-chip-text").textContent = "Handler stop accepted";
       $("status-chip").className = "runtime-status runtime-status--disconnected";
       $("docker-health").textContent = "Docker: not checked after stop";
@@ -3009,23 +3571,24 @@ async function controlHandler(action) {
     else $("lifecycle-status").textContent = "Restart response was lost. Checking for a new instance…";
   }
 }
-async function repeatInference() {
-  const id = selectedRunId;
+async function repeatInference(source) {
+  const id = typeof source === "string" ? source : selectedRunId;
+  const feedback = $(typeof source === "string" ? "history-feedback" : "repeat-status");
   if (!id || repeatBusy || !window.confirm("Repeat inference from this run's frozen YAML using the current local data folder and resource settings? This creates a new run.")) return;
-  if (settingsBusy || imageSettingsDirty || dataSettingsDirty) { $("repeat-status").textContent = "Save local settings before repeating inference."; return; }
+  if (settingsBusy || imageSettingsDirty || dataSettingsDirty) { feedback.textContent = "Save local settings before repeating inference."; return; }
   repeatBusy = true; $("repeat-inference").disabled = true;
   if (!repeatAttempts.has(id)) repeatAttempts.set(id, "local:" + crypto.randomUUID());
   try {
     const result = await api("/v1/runs/" + encodeURIComponent(id) + "/rerun", { ...jsonRequest("POST", {}), headers: { "Content-Type": "application/json", "Idempotency-Key": repeatAttempts.get(id) } });
     repeatAttempts.delete(id);
-    $("repeat-status").textContent = "New inference submitted. Backend readiness checks run automatically.";
+    feedback.textContent = "New inference submitted. Backend readiness checks run automatically.";
     await loadRuns();
     if (result.id || result.job?.id) location.hash = (desktopMode ? "#history/run/" : "#orders/run/") + encodeURIComponent(result.id || result.job.id);
-  } catch (cause) { $("repeat-status").textContent = "Repeat failed: " + cause.message + " Inspect Runs before retrying: a lost response may still have created a run."; }
+  } catch (cause) { feedback.textContent = "Repeat failed: " + cause.message + " Inspect Runs before retrying: a lost response may still have created a run."; }
   finally { repeatBusy = false; if (selectedRunId) await loadRunDetail(selectedRunId); }
 }
 const desktopMode = typeof window.nibDesktop?.chooseFolder === "function";
-const desktopTitles = {dashboard: "Overview", orders: "Workflows", history: "Runs", visualization: "Visualise", verification: "Verification", data: "Data Sources", models: "Model Hub", triggers: "Automation"};
+const desktopTitles = {dashboard: "Overview", orders: "Workflows", history: "Runs", visualization: "Visualization", verification: "Verification", data: "Data Sources", models: "Model Hub", triggers: "Automation"};
 const runPages = ["orders", "history", "visualization", "verification"];
 const isRunPage = page => runPages.includes(page);
 let modelDraft = null;
@@ -3035,6 +3598,8 @@ if (desktopMode) {
   $("desktop-nav").hidden = $("desktop-overview").hidden = $("desktop-quick").hidden = false;
   document.querySelector(".brand-copy span").textContent = "Desktop";
   $("desktop-compute").textContent = "Model dependent";
+  $("desktop-overview").querySelector(".phase-actions").after($("dashboard-activity"));
+  initSourceBoard();
   initDesktopWorkflow();
 }
 let currentPage = "", pendingPage = "", landing = "", resumeOrderEditor = false;
@@ -3054,7 +3619,11 @@ async function loadDashboard() {
       if (!rows.length) { const item = el("li", empty); item.className = "activity-empty"; rows.push(item); }
       $(id).replaceChildren(...rows);
     }
-    if (desktopMode) paintDesktopLatest(overview.latest_product);
+    if (desktopMode && currentPage === "dashboard") {
+      paintDesktopLatest(overview.latest_run_product);
+      $("current-work-title").parentElement.hidden = $("dash-running").hidden = !overview.active.length;
+      void refreshOverviewMap(overview.latest_run_product);
+    }
     const hasRuns = overview.active.length > 0 || overview.recent.length > 0;
     $("dashboard-activity").hidden = !hasRuns; $("first-run").hidden = hasRuns; $("dashboard-error").replaceChildren();
   } catch (cause) { $("first-run").hidden = true; $("dashboard-error").replaceChildren(noteBlock("Could not refresh activity: " + cause.message)); }
@@ -3094,7 +3663,7 @@ async function refresh() {
       const target = landing;
       if (["#orders/new", "#orders/demo"].includes(target) && $("new-order").disabled) return;
       landing = "";
-      if (target === "#settings/datasets") {
+      if (desktopMode && target === "#settings/datasets") { location.hash = "#data"; } else if (target === "#settings/datasets") {
         (document.querySelector('#dataset-list button[aria-pressed="true"]') || $("data-settings-title")).focus();
       } else if (desktopMode && target.startsWith("#orders/edit/")) {
         if (!orderOptions) return;
@@ -3132,12 +3701,13 @@ function route() {
     if ($("order-editor").open) { resumeOrderEditor = true; $("order-editor").close(); }
     if (currentPage === "triggers" && $("trigger-dialog").open) closeTriggerForm();
   }
+  if (desktopMode && nextPage !== "dashboard") clearOverviewMap();
   currentPage = nextPage;
   if (location.hash !== "#orders/new") modelDraft = null;
   const help = $("run-workspace-help");
   const guidance = {
     history: "Open a run to see its stages, configuration and logs.",
-    visualization: "Open a saved forecast map to compare it with other products or matching observations.",
+    visualization: "Open a saved forecast visualization to compare it with other products or matching observations.",
     verification: "Open verification generated by a run. Independent verification batches are unavailable in this release."
   };
   help.hidden = !guidance[nextPage];
@@ -3155,6 +3725,7 @@ function route() {
   for (const link of document.querySelectorAll("nav a")) { const active = link.hash.split("/")[0] === "#" + currentPage; link.classList.toggle("nav-item--active", active); if (active) link.setAttribute("aria-current","page"); else link.removeAttribute("aria-current"); }
   if (desktopMode) {
     routeDesktopWorkspace();
+    sourceRoute();
     $("desktop-cycle-workspace").hidden = !isDesktopCyclePage(currentPage);
   }
   window.scrollTo(0,0); $("page-title").focus({preventScroll:true}); refresh();
@@ -3195,8 +3766,12 @@ $("order-drop").addEventListener("drop", event => {
 document.getElementById("save-order").addEventListener("click", () => { saveOrder(); });
 document.getElementById("trigger-form").addEventListener("submit", (event) => { event.preventDefault(); addTrigger(); });
 $("new-trigger").addEventListener("click", () => openTriggerForm(""));
-$("close-order").addEventListener("click", () => $("order-editor").close());
-$("order-editor").addEventListener("click", (event) => { if (event.target === $("order-editor")) $("order-editor").close(); });
+$("close-order").addEventListener("click", () => {
+  if (desktopMode && !discardDraft()) return;
+  if (desktopMode) editorDirty = false;
+  $("order-editor").close();
+});
+$("order-editor").addEventListener("click", (event) => { if (!desktopMode && event.target === $("order-editor")) $("order-editor").close(); });
 $("trigger-form").addEventListener("change", syncTriggerForm);
 $("trigger-close").addEventListener("click", closeTriggerForm);
 $("trigger-dialog").addEventListener("click", (event) => { if (event.target === $("trigger-dialog")) closeTriggerForm(); });
@@ -3219,10 +3794,10 @@ $("validate-order").addEventListener("click", () => submitOrder(true));
 $("export-order").addEventListener("click", exportOrder);
 $("start-selected").addEventListener("click", event => { if (selectedOrder) startOrder(selectedOrder, event.currentTarget); });
 $("order-filter").addEventListener("change", event => filterRuns(event.target.value));
-$("runs-prev").addEventListener("click", () => { runOffset = Math.max(0, runOffset - runPageSize); loadRuns(); });
-$("runs-next").addEventListener("click", () => { runOffset += runPageSize; loadRuns(); });
+$("runs-prev").addEventListener("click", () => { runOffset = Math.max(0, runOffset - runPageSize()); loadRuns(); });
+$("runs-next").addEventListener("click", () => { runOffset += runPageSize(); loadRuns(); });
 $("run-diagnostics-form").addEventListener("submit", event => { event.preventDefault(); submitDiagnostics(); });
-window.addEventListener("beforeunload", event => { if (editorDirty || imageSettingsDirty || dataSettingsDirty) { event.preventDefault(); event.returnValue = ""; } });
+window.addEventListener("beforeunload", event => { if (editorDirty || imageSettingsDirty || dataSettingsDirty || (desktopMode && displayDirty)) { event.preventDefault(); event.returnValue = ""; } });
 $("preflight-order").addEventListener("click", checkReadiness);
 $("restart-handler").addEventListener("click", () => controlHandler("restart"));
 $("stop-handler").addEventListener("click", () => controlHandler("stop"));

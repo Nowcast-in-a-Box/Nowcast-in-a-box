@@ -1,6 +1,8 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('nibDesktop', Object.freeze({
+  hostGPU: () => ipcRenderer.invoke('nib:host-gpu'),
+  openRuns: () => ipcRenderer.invoke('nib:open-runs'),
   chooseFolder: () => ipcRenderer.invoke('nib:choose-folder')
 }));
 

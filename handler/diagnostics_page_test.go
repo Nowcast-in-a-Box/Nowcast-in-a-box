@@ -125,3 +125,39 @@ func TestDesktopReportFrameOnlyPermitsSameOriginForEmbeddedReport(t *testing.T) 
 		}
 	}
 }
+
+func TestViewerRecoveryRequiresMatchingInstallation(t *testing.T) {
+	cfg := Config{Paths: Paths{Runs: "/local/runs"}, Diagnostics: Addr{Host: "127.0.0.1", Port: 8767}}
+	var v viewerInfo
+	v.ID = strings.Repeat("a", 64)
+	v.Name = "/nib-diagnostics-result-run-one"
+	v.Config.Image = "diagnostics:test"
+	v.State.Running = true
+	v.HostConfig.AutoRemove = true
+	v.Path = "python"
+	v.Args = []string{"-m", "diagnostics.diagnostics_server", "--run", "/run", "--port", "8767"}
+	v.Mounts = []struct{ Type, Source, Destination string }{{"bind", "/local/runs/run_one", "/run"}}
+	v.NetworkSettings.Ports = map[string][]struct{ HostIP, HostPort string }{"8767/tcp": {{"127.0.0.1", "8767"}}}
+	if !v.matches(cfg, v.Config.Image) {
+		t.Fatal("expected a recoverable viewer")
+	}
+	for _, edit := range []func(*viewerInfo){
+		func(x *viewerInfo) { x.Name = "/other" },
+		func(x *viewerInfo) { x.Config.Image = "other" },
+		func(x *viewerInfo) { x.HostConfig.AutoRemove = false },
+		func(x *viewerInfo) { x.State.Running = false },
+		func(x *viewerInfo) { x.Path = "other" },
+		func(x *viewerInfo) { x.NetworkSettings.Ports = nil },
+		func(x *viewerInfo) { x.Mounts = nil },
+	} {
+		other := v
+		edit(&other)
+		if other.matches(cfg, v.Config.Image) {
+			t.Fatal("accepted foreign viewer")
+		}
+	}
+	v.Mounts[0].Source = "/other/runs/run_one"
+	if v.matches(cfg, v.Config.Image) {
+		t.Fatal("accepted foreign run directory")
+	}
+}

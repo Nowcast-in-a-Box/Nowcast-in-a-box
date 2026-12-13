@@ -2,7 +2,17 @@ schema: nib.resource.v1
 kind: model
 id: irene
 product_ids: [irene-dpc-sri-geotiff-ensemble]
-name: IRENE ConvGRU · Italy DPC SRI
+name: IRENE ConvGRU
+connections:
+  - data_id: cma_radar
+    profile: cma-irene-v1
+    product_id: irene-cma-cref-ensemble
+    unit: dBZ
+    notice: "Experimental · Fine-tuning recommended. 1 km radar echo forecast (dBZ). CREF is converted to a rain-rate proxy. Requires complete coverage. Four members, 6–60 min at 6 min intervals. Validate locally before operational use."
+    image: nib-irene-cma:bridge-v3
+    build:
+      context: "."
+      dockerfile: adapters/cma_radar/irene/Dockerfile
 weights:
   # The upstream image contains the matching artifact manifest.  Handler
   # provisioners place this pinned inference-only file here before execution.

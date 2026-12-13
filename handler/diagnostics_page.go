@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -196,10 +197,26 @@ func (s *Server) ensureDiagnosticsViewer(runID string, inspectManifest bool) err
 		return fmt.Errorf("start diagnostics result viewer: %w", err)
 	}
 	if code != 0 {
+		if old := s.previousViewer(ctx, cfg, image); old != nil {
+			if old.Mounts[0].Source == runDir && s.diagnosticsViewerHealthy() {
+				s.diagnosticsViewerRun, s.diagnosticsViewerContainer, s.diagnosticsViewerReport = runID, old.ID, reportEntry
+				return nil
+			}
+			// The verified viewer serves another run or is unhealthy. Use its
+			// immutable ID so a replacement with the same name cannot be stopped.
+			if stopped, _, stopErr := s.docker(ctx, "rm", "-f", old.ID); stopErr == nil && stopped == 0 {
+				code, out, err = s.docker(ctx, args...)
+				if err != nil {
+					return fmt.Errorf("restart diagnostics result viewer: %w", err)
+				}
+			}
+		}
+	}
+	if code != 0 {
 		return fmt.Errorf("start diagnostics result viewer: %s", strings.TrimSpace(string(out)))
 	}
 	s.diagnosticsViewerRun = runID
-	s.diagnosticsViewerContainer = name
+	s.diagnosticsViewerContainer = strings.TrimSpace(string(out))
 	s.diagnosticsViewerReport = reportEntry
 	if err := s.waitDiagnosticsViewer(ctx); err != nil {
 		s.stopDiagnosticsViewerLocked()
@@ -257,4 +274,48 @@ func (s *Server) stopDiagnosticsViewerLocked() {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	_, _, _ = s.docker(ctx, "rm", "-f", name)
+}
+
+// A detached viewer can outlive the Handler. Only claim a running, disposable
+// viewer with this installation's exact run mount, command and loopback port.
+type viewerInfo struct {
+	ID, Name, Path  string
+	Args            []string
+	State           struct{ Running bool }
+	Config          struct{ Image string }
+	HostConfig      struct{ AutoRemove bool }
+	Mounts          []struct{ Type, Source, Destination string }
+	NetworkSettings struct {
+		Ports map[string][]struct{ HostIP, HostPort string }
+	}
+}
+
+func (v viewerInfo) matches(cfg Config, image string) bool {
+	port := strconv.Itoa(cfg.Diagnostics.Port)
+	bindings := v.NetworkSettings.Ports[port+"/tcp"]
+	if len(v.ID) != 64 || strings.Trim(v.ID, "0123456789abcdef") != "" ||
+		!v.State.Running || !v.HostConfig.AutoRemove || v.Config.Image != image ||
+		v.Path != "python" || !slices.Equal(v.Args, []string{"-m", "diagnostics.diagnostics_server", "--run", "/run", "--port", port}) ||
+		len(v.Mounts) != 1 || len(bindings) != 1 || bindings[0].HostIP != cfg.Diagnostics.Host || bindings[0].HostPort != port {
+		return false
+	}
+	m := v.Mounts[0]
+	id := filepath.Base(m.Source)
+	return m.Type == "bind" && m.Destination == "/run" && idPattern.MatchString(id) &&
+		m.Source == filepath.Join(cfg.Paths.Runs, id) && v.Name == "/nib-diagnostics-result-"+strings.ReplaceAll(id, "_", "-")
+}
+
+func (s *Server) previousViewer(ctx context.Context, cfg Config, image string) *viewerInfo {
+	code, out, err := s.docker(ctx, "ps", "--filter", "name=^/nib-diagnostics-result-", "--format", "{{.ID}}")
+	if err != nil || code != 0 {
+		return nil
+	}
+	for _, id := range strings.Fields(string(out)) {
+		code, raw, err := s.docker(ctx, "container", "inspect", "--format", "{{json .}}", id)
+		var v viewerInfo
+		if err == nil && code == 0 && json.Unmarshal(raw, &v) == nil && v.matches(cfg, image) {
+			return &v
+		}
+	}
+	return nil
 }

@@ -127,6 +127,9 @@ func (s *Server) handleCapabilities(w http.ResponseWriter, r *http.Request) {
 		}
 		dataSources = append(dataSources, source)
 		for _, modelID := range s.Resources.ModelIDs(data.ID) {
+			if data.ID == ireneData && modelID == ireneConverter {
+				continue
+			}
 			model, _ := s.modelResource(data.ID, modelID)
 			imageCode, _, imageErr := s.docker(ctx, "image", "inspect", model.Container.Image)
 			var weightErr error
@@ -135,6 +138,9 @@ func (s *Server) handleCapabilities(w http.ResponseWriter, r *http.Request) {
 				weight, weightErr = s.weightPath(data.ID, modelID)
 				if weightErr == nil {
 					weightErr = verifyWeight(weight, model.Weights.SHA256)
+					if weightErr != nil && ireneSource(data.ID) && modelID == ireneModel && dockerReady {
+						weightErr = s.checkIreneVolume(ctx, model)
+					}
 				}
 			}
 			readyModels = append(readyModels, map[string]any{"data_id": data.ID, "id": modelID, "ready": dockerReady && dataErr == nil && imageErr == nil && imageCode == 0 && weightErr == nil})
@@ -493,10 +499,13 @@ func (s *Server) executeJob(id string) {
 			return fmt.Errorf("missing configured image")
 		}
 		service := map[string]any{"image": args[0], "command": args[1:], "volumes": volumes, "network_mode": "none", "read_only": true, "tmpfs": []string{"/tmp"}, "pull_policy": "never"}
+		if ireneAMD64Image(args[0]) {
+			service["platform"] = irenePlatform
+		}
 		if user := platform.ContainerUser(); user != "" {
 			service["user"] = user
 		}
-		composition := map[string]any{"services": map[string]any{"task": service}}
+		composition := taskComposition(service, volumes)
 		raw, err := yaml.Marshal(composition)
 		if err != nil {
 			return err
@@ -536,6 +545,7 @@ func (s *Server) executeJob(id string) {
 	}
 	// The data adapter creates a child run inside the job workspace, then publishes its contents.
 	args, err := s.readerCommandArgs(request.DataID, data, catalog, "--event", request.EventID, "--start", request.StartTime, "--runs", "/workspace", "--id", id, "--atlas-revision", s.Config.Runtime.AtlasRevision)
+	args = radarProfile(request, args)
 	if err != nil {
 		s.updateJob(id, "failed", "preflight", err)
 		return
@@ -599,17 +609,17 @@ func (s *Server) executeJob(id string) {
 		}
 	}
 	for _, model := range request.Models {
-		args, specErr := s.modelCommandArgs(request.DataID, model, directory)
-		if specErr != nil {
-			s.updateJob(id, "failed", model, specErr)
-			return
-		}
-		err = run(model, args...)
+		stage, stageErr := s.runForecastStages(request.DataID, model, directory, run)
+		err = stageErr
 		if err != nil {
 			s.note(id + " model failed: " + err.Error())
-			s.updateJob(id, "failed", model, err)
+			s.updateJob(id, "failed", stage, err)
 			return
 		}
+	}
+	if err := s.deferRadarMetrics(id, directory, data, &request); err != nil {
+		s.updateJob(id, "partial", "diagnostics", err)
+		return
 	}
 	if len(request.Metrics) == 0 && !request.Visualization {
 		s.updateJob(id, "succeeded", "finished", nil)
@@ -663,10 +673,13 @@ func (s *Server) runStage(ctx context.Context, directory, id, stage string, args
 		return fmt.Errorf("missing configured image")
 	}
 	service := map[string]any{"image": args[0], "command": args[1:], "volumes": volumes, "network_mode": "none", "read_only": true, "tmpfs": []string{"/tmp"}, "pull_policy": "never"}
+	if ireneAMD64Image(args[0]) {
+		service["platform"] = irenePlatform
+	}
 	if user := platform.ContainerUser(); user != "" {
 		service["user"] = user
 	}
-	composition := map[string]any{"services": map[string]any{"task": service}}
+	composition := taskComposition(service, volumes)
 	raw, err := yaml.Marshal(composition)
 	if err != nil {
 		return err
@@ -741,6 +754,7 @@ func (s *Server) executeBatchJob(id string, request RuntimeRequest, directory st
 		}
 		s.updateJob(id, "running", fmt.Sprintf("sample %d/%d", index+1, len(starts)), nil)
 		args, argErr := s.readerCommandArgs(request.DataID, data, catalog, "--event", eventID, "--start", start, "--runs", "/workspace", "--id", childID, "--atlas-revision", s.Config.Runtime.AtlasRevision)
+		args = radarProfile(request, args)
 		if argErr != nil {
 			failures = append(failures, childID+": "+argErr.Error())
 			continue
@@ -754,18 +768,20 @@ func (s *Server) executeBatchJob(id string, request RuntimeRequest, directory st
 			failures = append(failures, childID+": read-inputs: "+err.Error())
 			continue
 		}
+		conversionFailed := false
 		for _, model := range request.Models {
-			args, specErr := s.modelCommandArgs(request.DataID, model, childDir)
-			if specErr != nil {
-				failures = append(failures, childID+": "+specErr.Error())
-				continue
+			stage, err := s.runForecastStages(request.DataID, model, childDir, func(stage string, args ...string) error {
+				stage = "sample-" + childID + "-" + stage
+				s.updateJob(id, "running", stage, nil)
+				return s.runStage(ctx, directory, id, stage, args...)
+			})
+			if err != nil {
+				failures = append(failures, childID+": "+stage+": "+err.Error())
+				conversionFailed = conversionFailed || (request.DataID == ireneData && model == ireneModel)
 			}
-			stage := "sample-" + childID + "-" + model
-			s.updateJob(id, "running", stage, nil)
-			if err := s.runStage(ctx, directory, id, stage, args...); err != nil {
-				failures = append(failures, childID+": "+model+": "+err.Error())
-				continue
-			}
+		}
+		if conversionFailed {
+			continue
 		}
 		childManifest := map[string]any{}
 		raw, readErr := os.ReadFile(filepath.Join(childDir, "manifest.json"))
@@ -818,6 +834,10 @@ func (s *Server) executeBatchJob(id string, request RuntimeRequest, directory st
 	}
 	if err := s.writeManifestJSON(directory, batchManifest); err != nil {
 		s.updateJob(id, "failed", "read-inputs", err)
+		return
+	}
+	if err := s.deferRadarMetrics(id, directory, data, &request); err != nil {
+		s.updateJob(id, "partial", "diagnostics", err)
 		return
 	}
 	if len(request.Metrics) == 0 && !request.Visualization {

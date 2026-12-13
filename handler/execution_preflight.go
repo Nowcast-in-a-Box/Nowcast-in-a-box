@@ -69,6 +69,13 @@ func (s *Server) executionPreflight(ctx context.Context, request RuntimeRequest,
 			return fail("image:model:"+modelID, err)
 		}
 		images = append(images, struct{ id, image string }{"image:model:" + modelID, model.Container.Image})
+		if request.DataID == ireneData && modelID == ireneModel {
+			converter, err := s.modelResource(ireneData, ireneConverter)
+			if err != nil {
+				return fail("image:converter", err)
+			}
+			images = append(images, struct{ id, image string }{"image:converter", converter.Container.Image})
+		}
 		execution.Weights[modelID] = model.Weights.SHA256
 	}
 	for _, image := range images {

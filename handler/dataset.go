@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -129,6 +130,11 @@ func (s *Server) runContainerArgs(dataID, modelID, directory, data, catalog stri
 		if err != nil {
 			return nil, err
 		}
+		if ireneSource(dataID) && modelID == ireneModel && mount.Name == "weights" {
+			if verifyWeight(host, s.Resources.Models[dataID][modelID].Weights.SHA256) != nil {
+				host, mount.Target = ireneVolume, ireneBundle
+			}
+		}
 		args = append(args, "-v", volumeSpec(host, mount.Target, !mount.Write))
 	}
 	args = append(args, container.Image)
@@ -160,6 +166,23 @@ func (s *Server) mountHost(name, dataID, modelID, directory, data, catalog strin
 		return s.weightPath(dataID, modelID)
 	}
 	return "", fmt.Errorf("unknown runtime mount %q", name)
+}
+
+func radarProfile(r RuntimeRequest, args []string) []string {
+	if r.DataID == "cma_radar" {
+		for _, id := range r.Models {
+			if id == ireneModel {
+				profile := "echo-1km"
+				if len(r.Models) > 1 {
+					profile = "mixed"
+				} else if r.WidthKM > 0 {
+					args = append(args, "--width-km", strconv.Itoa(r.WidthKM), "--height-km", strconv.Itoa(r.HeightKM))
+				}
+				return append(args, "--radar-profile", profile)
+			}
+		}
+	}
+	return args
 }
 
 func (s *Server) readerCommandArgs(dataID, data, catalog string, extra ...string) ([]string, error) {

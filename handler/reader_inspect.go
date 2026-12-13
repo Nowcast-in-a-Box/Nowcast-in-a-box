@@ -16,6 +16,9 @@ import (
 
 const readerInspectImage = "nib-reader-inspect:local-v2"
 
+// Set by the offline release build to prevent registry requests.
+var offlineReader string
+
 func (s *Server) handleReaderInspect(w http.ResponseWriter, r *http.Request) {
 	if r.URL.RawQuery != "" || r.ContentLength != 0 || len(r.TransferEncoding) != 0 {
 		runtimeError(w, 400, fmt.Errorf("inspect accepts no parameters or body"))
@@ -63,12 +66,15 @@ func (s *Server) handleReaderInspect(w http.ResponseWriter, r *http.Request) {
 		}
 		return out, nil
 	}
-	local, err := docker("image", "ls", "--quiet", readerInspectImage)
-	if err != nil {
-		runtimeError(w, 503, err)
-		return
-	}
-	if strings.TrimSpace(string(local)) == "" {
+	if !s.imagePresent(ctx, readerInspectImage) {
+		if _, err := docker("info", "--format", "{{.ServerVersion}}"); err != nil {
+			runtimeError(w, 503, err)
+			return
+		}
+		if offlineReader == "true" {
+			runtimeError(w, 503, fmt.Errorf("Cannot access %s in the current Docker context. Run Install.command from the offline kit and retry", readerInspectImage))
+			return
+		}
 		resources := s.Config.Paths.Resources
 		if s.Resources != nil && s.Resources.Root != "" {
 			resources = s.Resources.Root

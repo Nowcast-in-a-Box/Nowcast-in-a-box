@@ -46,6 +46,8 @@ def _source_manifest(root: Path) -> tuple[Path, dict]:
 def _grid(dataset: rasterio.io.DatasetReader) -> dict:
     if dataset.count != 1 or dataset.crs is None:
         raise ValueError("IRENE output must be a one-band GeoTIFF with a CRS")
+    if not dataset.crs.is_projected or dataset.crs.linear_units_factor[1] != 1:
+        raise ValueError("IRENE output must use a projected CRS in metres")
     transform = dataset.transform
     if transform.b != 0 or transform.d != 0 or transform.a <= 0 or transform.e >= 0:
         raise ValueError("IRENE output must use a north-up, regular GeoTIFF grid")
@@ -55,9 +57,7 @@ def _grid(dataset: rasterio.io.DatasetReader) -> dict:
     y = transform.f + (np.arange(dataset.height, dtype=np.float64) + 0.5) * transform.e
     return {
         "crs": dataset.crs.to_wkt(),
-        "axis_units": dataset.crs.axis_info[0].unit_name
-        if dataset.crs.axis_info
-        else "unknown",
+        "axis_units": "m",
         "x": x,
         "y": y[::-1].copy(),
     }
@@ -80,7 +80,9 @@ def _read_field(path: Path, expected_grid: dict | None) -> tuple[np.ndarray, dic
     return np.flipud(values).copy(), grid
 
 
-def convert(run: Path, input_dir: Path, model_id: str = "irene") -> dict:
+def convert(
+    run: Path, input_dir: Path, model_id: str = "irene", *, transform=None
+) -> dict:
     source_path, source = _source_manifest(input_dir)
     run_time = _utc(source["run_time"])
     outputs = source.get("outputs")
@@ -129,6 +131,8 @@ def convert(run: Path, input_dir: Path, model_id: str = "irene") -> dict:
         run_time.isoformat().replace("+00:00", "Z"),
         tuple(leads),
     )
+    if transform is not None:
+        forecast = transform(forecast)
     add_forecast(
         run,
         model_id,

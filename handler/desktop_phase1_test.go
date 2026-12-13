@@ -38,9 +38,13 @@ func TestDesktopLatestForecastUsesValidTimeAndIncludesBatchSamples(t *testing.T)
 	s.handleDashboard(record, httptest.NewRequest("GET", "/v1/dashboard?products=1", nil))
 	var response struct {
 		Latest *latestProduct `json:"latest_product"`
+		Newest *latestProduct `json:"latest_run_product"`
 	}
 	if err := json.Unmarshal(record.Body.Bytes(), &response); err != nil {
 		t.Fatal(err)
+	}
+	if newest := response.Newest; newest == nil || newest.RunID != "20260602T000000Z-new" || newest.Model != "other" {
+		t.Fatalf("incorrect most recent run: %+v", newest)
 	}
 	if result := response.Latest; result == nil || result.RunID != "20260601T000000Z-old" ||
 		result.Model != "nowcastnet" || result.ValidTime.Hour() != 6 {
@@ -85,15 +89,16 @@ func TestDesktopRunFiltersKeepPaginationAndLegacyManifests(t *testing.T) {
 		{"?through=not-a-date", "", 400, 0},
 	} {
 		record := httptest.NewRecorder()
-		s.handleRuns(record, httptest.NewRequest("GET", "/v1/runs"+tc.query, nil))
+		s.handleRuns(record, httptest.NewRequest("GET", "/v1/runs"+tc.query+"&summary=1", nil))
 		var response struct {
-			Total int
-			Runs  []struct{ ID string }
+			Total  int
+			Counts map[string]int
+			Runs   []struct{ ID string }
 		}
 		if err := json.Unmarshal(record.Body.Bytes(), &response); err != nil {
 			t.Fatal(err)
 		}
-		if record.Code != tc.code || response.Total != tc.total ||
+		if response.Counts["partial"]+response.Counts["succeeded"] != tc.total || record.Code != tc.code || response.Total != tc.total ||
 			(tc.first != "" && (len(response.Runs) != 1 || response.Runs[0].ID != tc.first)) {
 			t.Fatalf("%s: %d %s", tc.query, record.Code, record.Body.String())
 		}

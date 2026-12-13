@@ -75,7 +75,22 @@ type ModelWeights struct {
 	Status   string `yaml:"status"`
 }
 
+// Model connections reuse the native model identity, weights and mount policy.
+// Each additional route must supply its own trusted runtime and warning.
+type Connection struct {
+	DataID  string         `yaml:"data_id"`
+	Profile string         `yaml:"profile"`
+	Product string         `yaml:"product_id"`
+	Image   string         `yaml:"image"`
+	Build   *ResourceBuild `yaml:"build,omitempty"`
+	Notice  string         `yaml:"notice"`
+	Unit    string         `yaml:"unit"`
+}
+
 type ModelResource struct {
+	Connections []Connection `yaml:"connections,omitempty"`
+	Route       *Connection  `yaml:"-"`
+
 	Schema     string            `yaml:"schema"`
 	Kind       string            `yaml:"kind"`
 	ID         string            `yaml:"id"`
@@ -171,6 +186,32 @@ func LoadResources(root string) (*Resources, error) {
 	diagnostics, err := readDiagnosticsResource(diagnosticsPath)
 	if err != nil {
 		return nil, err
+	}
+	for _, models := range resources.Models {
+		for _, base := range models {
+			for _, c := range base.Connections {
+				target := resources.Data[c.DataID]
+				if target == nil || c.Profile == "" || c.Notice == "" || c.Product == "" || c.Unit == "" || c.Unit != target.Verification.Unit {
+					return nil, fmt.Errorf("invalid model connection %s/%s", c.DataID, base.ID)
+				}
+				if resources.Models[c.DataID][base.ID] != nil || resources.ModelsByProduct[c.DataID][c.Product] != "" {
+					return nil, fmt.Errorf("duplicate model connection %s/%s", c.DataID, base.ID)
+				}
+				derived := *base
+				route := c
+				derived.Route, derived.Connections = &route, nil
+				derived.ProductIDs = []string{c.Product}
+				derived.Container = ResourceContainer{Image: c.Image, Build: c.Build, Mounts: base.Container.Mounts}
+				if err := validateContainer(c.Profile, derived.Container, "model"); err != nil {
+					return nil, err
+				}
+				if resources.ModelsByProduct[c.DataID] == nil {
+					resources.ModelsByProduct[c.DataID] = map[string]string{}
+				}
+				resources.ModelsByProduct[c.DataID][c.Product] = base.ID
+				resources.Models[c.DataID][base.ID] = &derived
+			}
+		}
 	}
 	resources.Diagnostics = diagnostics
 	return resources, nil

@@ -132,19 +132,25 @@ func (s *Server) runManifest(id string) (map[string]any, error) {
 
 // latestProduct indexes the recorded UTC valid times, including each batch sample.
 type latestProduct struct {
+	Init   time.Time `json:"init_time"`
+	First  time.Time `json:"first_time"`
+	Sample string    `json:"sample_id"`
+	Data   string    `json:"data_id"`
+	Name   string    `json:"model_name"`
+
 	RunID     string    `json:"run_id"`
 	Model     string    `json:"model"`
 	ValidTime time.Time `json:"valid_time"`
 }
 
-func (s *Server) latestForecast(entries []os.DirEntry) *latestProduct {
-	var latest *latestProduct
+func (s *Server) latestForecast(entries []os.DirEntry) (*latestProduct, *latestProduct) {
+	var latest, newest *latestProduct
 	runs, err := filepath.Abs(s.Config.Paths.Runs)
 	if err == nil {
 		runs, err = filepath.EvalSymlinks(runs)
 	}
 	if err != nil {
-		return nil
+		return nil, nil
 	}
 	for _, entry := range entries {
 		id := entry.Name()
@@ -154,8 +160,14 @@ func (s *Server) latestForecast(entries []os.DirEntry) *latestProduct {
 		root := filepath.Join(runs, id)
 		type productManifest struct {
 			Schema, ID string
-			Forecasts  map[string]struct{ Times []time.Time }
-			Samples    []struct{ Path string }
+			Sample     struct {
+				ID   string    `json:"sample_id"`
+				Init time.Time `json:"init_time"`
+			}
+			Data      struct{ ID string }
+			Names     map[string]string `json:"model_names"`
+			Forecasts map[string]struct{ Times []time.Time }
+			Samples   []struct{ Path string }
 		}
 		read := func(file string) (m productManifest) {
 			resolved, err := filepath.EvalSymlinks(file)
@@ -170,15 +182,30 @@ func (s *Server) latestForecast(entries []os.DirEntry) *latestProduct {
 		}
 		consider := func(m productManifest) {
 			for model, forecast := range m.Forecasts {
+				var first, last time.Time
 				for _, valid := range forecast.Times {
 					_, offset := valid.Zone()
 					if valid.IsZero() || offset != 0 {
 						continue
 					}
-					if latest == nil || valid.After(latest.ValidTime) || (valid.Equal(latest.ValidTime) &&
-						(id > latest.RunID || (id == latest.RunID && model < latest.Model))) {
-						latest = &latestProduct{id, model, valid.UTC()}
+					if first.IsZero() || valid.Before(first) {
+						first = valid.UTC()
 					}
+					if valid.After(last) {
+						last = valid.UTC()
+					}
+				}
+				if last.IsZero() {
+					continue
+				}
+				item := &latestProduct{RunID: id, Model: model, Name: m.Names[model], ValidTime: last, First: first, Init: m.Sample.Init.UTC(), Sample: m.Sample.ID, Data: m.Data.ID}
+				if latest == nil || last.After(latest.ValidTime) || (last.Equal(latest.ValidTime) && (id > latest.RunID || (id == latest.RunID && model < latest.Model))) {
+					latest = item
+				}
+				// Run IDs start with UTC creation time. Within a batch prefer the newest issue.
+				if newest == nil || id > newest.RunID || (id == newest.RunID && (item.Init.After(newest.Init) ||
+					(item.Init.Equal(newest.Init) && (last.After(newest.ValidTime) || (last.Equal(newest.ValidTime) && model < newest.Model))))) {
+					newest = item
 				}
 			}
 		}
@@ -194,7 +221,7 @@ func (s *Server) latestForecast(entries []os.DirEntry) *latestProduct {
 			}
 		}
 	}
-	return latest
+	return latest, newest
 }
 
 // Dashboard reads live work independently of the bounded history preview.
@@ -244,7 +271,7 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 	}
 	result := map[string]any{"active": active, "recent": recent}
 	if r.URL.Query().Get("products") == "1" {
-		result["latest_product"] = s.latestForecast(entries)
+		result["latest_product"], result["latest_run_product"] = s.latestForecast(entries)
 	}
 	writeJSON(w, 200, result)
 }
@@ -330,7 +357,19 @@ func (s *Server) handleRuns(w http.ResponseWriter, r *http.Request) {
 	if end > total {
 		end = total
 	}
-	writeJSON(w, 200, map[string]any{"total": total, "offset": offset, "limit": limit, "runs": values[offset:end]})
+	response := map[string]any{"total": total, "offset": offset, "limit": limit, "runs": values[offset:end]}
+	if query.Get("summary") == "1" {
+		counts := map[string]int{}
+		for _, item := range values {
+			state, _ := item["status"].(string)
+			if state == "" {
+				state = "unknown"
+			}
+			counts[state]++
+		}
+		response["counts"] = counts
+	}
+	writeJSON(w, 200, response)
 }
 
 func (s *Server) handleRun(w http.ResponseWriter, r *http.Request) {

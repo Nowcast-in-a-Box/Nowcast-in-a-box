@@ -194,6 +194,7 @@ def list_samples(data: Path, offset: int, limit: int, day: str | None) -> dict:
         "offset": offset,
         "limit": limit,
         "day": day,
+        "days": sorted({item.strftime("%Y%m%d") for item in starts}),
         "samples": [
             {
                 "sample_id": f"dpc-sri@{stamp(start)}",
@@ -214,6 +215,8 @@ def _read_crop(path: Path, window: Window = IRENE_WINDOW) -> tuple[np.ndarray, d
     with rasterio.open(path) as source:
         if source.count != 1 or source.crs is None:
             raise ValueError(f"{path.name} must be a one-band GeoTIFF with a CRS")
+        if not source.crs.is_projected or source.crs.linear_units_factor[1] != 1:
+            raise ValueError(f"{path.name} must use a projected CRS in metres")
         if (
             source.width < window.col_off + window.width
             or source.height < window.row_off + window.height
@@ -227,6 +230,7 @@ def _read_crop(path: Path, window: Window = IRENE_WINDOW) -> tuple[np.ndarray, d
     y = transform.f + (np.arange(values.shape[0], dtype=np.float64) + 0.5) * transform.e
     return np.flipud(values).copy(), {
         "crs": source.crs.to_wkt(),
+        "axis_units": "m",
         "x": x,
         "y": y[::-1].copy(),
     }
@@ -303,10 +307,10 @@ def create(
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", required=True, type=Path)
-    parser.add_argument("--start", required=True)
-    parser.add_argument("--runs", required=True, type=Path)
-    parser.add_argument("--id", required=True)
-    parser.add_argument("--atlas-revision", required=True)
+    parser.add_argument("--start", required=False)
+    parser.add_argument("--runs", required=False, type=Path)
+    parser.add_argument("--id", required=False)
+    parser.add_argument("--atlas-revision", required=False)
     parser.add_argument(
         "--domain-size",
         type=int,
@@ -318,7 +322,9 @@ def main() -> None:
     parser.add_argument("--window-width", type=int, help="DPC native crop width")
     parser.add_argument("--window-height", type=int, help="DPC native crop height")
     parser.add_argument("--event")
-    parser.add_argument("--list-samples", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--list-samples", action="store_true")
+    mode.add_argument("--check-window", action="store_true")
     parser.add_argument("--offset", type=int, default=0)
     parser.add_argument("--limit", type=int, default=100)
     parser.add_argument("--day")
@@ -326,9 +332,16 @@ def main() -> None:
     if args.list_samples:
         print(json.dumps(list_samples(args.data, args.offset, args.limit, args.day)))
         return
+    if not args.start:
+        parser.error("--start is required")
     start = utc(args.start)
     if args.event and args.event != start.strftime("%Y%m%d"):
         parser.error("event must match the first DPC scan date")
+    if args.check_window:
+        print(json.dumps({"ready": start in available_starts(args.data)}))
+        return
+    if not (args.runs and args.id and args.atlas_revision):
+        parser.error("--runs, --id and --atlas-revision are required for ingestion")
     requested = (
         args.window_col,
         args.window_row,

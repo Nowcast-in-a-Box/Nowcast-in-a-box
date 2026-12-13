@@ -1,0 +1,15 @@
+schema_version: nib.order.v1
+order_id: offline-pysteps
+data_id: cma_radar
+event_id: "20260701"
+sample_starts:
+  - "2026-07-01T18:00:00Z"
+models: [pysteps_lk]
+region:
+  center_lon: 118
+  center_lat: 32
+verification:
+  models: [pysteps_lk]
+  methods: [mae]
+visualization:
+  models: [pysteps_lk]

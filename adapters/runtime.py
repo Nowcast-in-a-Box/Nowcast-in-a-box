@@ -27,11 +27,27 @@ def main():
     parser.add_argument("--offset", type=int, default=0)
     parser.add_argument("--limit", type=int, default=100)
     parser.add_argument("--day")
+    parser.add_argument("--radar-profile", choices=("echo-1km", "mixed"))
+    parser.add_argument("--width-km", type=int)
+    parser.add_argument("--height-km", type=int)
     args = parser.parse_args()
+    if args.width_km is not None or args.height_km is not None:
+        if args.radar_profile != "echo-1km" or any(
+            n is None or n < 128 or n > 1024 or n % 32
+            for n in (args.width_km, args.height_km)
+        ):
+            parser.error(
+                "Custom domains require echo-1km and two 128–1024 km dimensions in steps of 32"
+            )
 
     adapter = adapter_for(args.dataset)
     if not isinstance(adapter, RuntimeDataAdapter):
         parser.error(f"{args.dataset} does not provide runtime windows")
+    if args.radar_profile:
+        if args.dataset != "cma_radar":
+            parser.error("Radar profiles require CMA CREF")
+        adapter.radar_profile = args.radar_profile
+        adapter.domain_km = (args.width_km or 384, args.height_km or 384)
     if args.list_samples:
         result = adapter.list_samples(
             args.data,
