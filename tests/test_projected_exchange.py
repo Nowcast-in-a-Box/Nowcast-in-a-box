@@ -56,6 +56,7 @@ class ProjectedTest(unittest.TestCase):
     def test_cma_context_excludes_truth(self):
         import numpy as np
         import xarray as xr
+
         from adapters.cma_radar.source import _regional_grid
         from interfaces.model import InputRequirements
         from utils.zarr_fields import ZarrFields
@@ -94,6 +95,7 @@ class ProjectedTest(unittest.TestCase):
         import numpy as np
         import rasterio
         import xarray as xr
+
         from adapters.dpc_sri_geotiff.ingest import create, utc
 
         for minute in range(0, 30, 5):

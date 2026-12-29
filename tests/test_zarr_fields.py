@@ -11,6 +11,7 @@ if any(find_spec(dep) is None for dep in ("xarray", "zarr", "pyproj", "yaml")):
 
 import numpy as np
 import xarray as xr
+
 from interfaces.fields import Forecast
 from interfaces.model import InputRequirements, OutputSpecification
 from utils.model_contract import validate_input

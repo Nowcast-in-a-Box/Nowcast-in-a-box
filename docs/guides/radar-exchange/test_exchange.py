@@ -4,7 +4,6 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 import xarray as xr
-
 from migrate_forecast import convert, normalize
 from model_io import forecast
 from synthetic import sample

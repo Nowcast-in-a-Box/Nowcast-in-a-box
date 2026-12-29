@@ -14,6 +14,7 @@ if any(find_spec(dep) is None for dep in ("xarray", "zarr", "pyproj")):
 
 import numpy as np
 import xarray as xr
+
 from adapters import model_runner
 from docs.templates.model.zarr_io import prepare_input, unpack_output
 from interfaces.model import InputRequirements, OutputSpecification

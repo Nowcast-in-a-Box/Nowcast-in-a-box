@@ -72,6 +72,6 @@ The current shared writer supports a single deterministic field on the input gri
 
 ## Acceptance checks
 
-Run `python -m unittest discover -s tests -p 'test_zarr_runner.py' -v` from the repository root with the optional reader dependencies installed. The synthetic test exercises the actual CLI parser, UTC rollover, weight mismatch, output shape errors and overwrite protection. Confirm that tests ran without skips.
+Run `python scripts/check-radar-exchange.py` from the repository root with the optional reader dependencies installed. The synthetic test exercises the actual CLI parser, UTC rollover, weight mismatch, output shape errors and overwrite protection. Confirm that tests ran without skips.
 
 For a real model, compare valid timestamps, leads, coordinates, masks, units and every valid pixel with a matched baseline. Record the maximum absolute difference and count of differing pixels. Report each model version separately. A successful exchange test establishes data compatibility only. Evaluating forecast skill requires independent observations at the forecast times.

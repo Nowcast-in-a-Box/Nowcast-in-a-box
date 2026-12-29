@@ -6,7 +6,6 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 import xarray as xr
-
 from validate import validate
 
 

@@ -19,6 +19,7 @@ from collections.abc import Mapping
 from pathlib import Path
 
 import yaml
+
 from interfaces.data import request_from_mapping
 from interfaces.errors import ConstraintError
 

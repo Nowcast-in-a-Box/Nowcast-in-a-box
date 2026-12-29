@@ -9,6 +9,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import numpy as np
+
 from interfaces.fields import Observations
 from utils.model_contract import utc, validate_field, validate_forecast
 

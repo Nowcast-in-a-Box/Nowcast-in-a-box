@@ -7,6 +7,7 @@ Keep the model's own normalization and missing-data policy inside the adapter.
 from datetime import timedelta
 
 import numpy as np
+
 from interfaces.fields import Forecast
 from utils.model_contract import utc, validate_forecast
 
