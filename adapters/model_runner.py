@@ -10,9 +10,14 @@ from utils.model_contract import validate_forecast
 from utils.stored_fields import StoredFields, add_forecast, save_manifest, sha256
 
 
-def run(directory, model_id, module, weights_path):
-    root = Path(directory)
-    manifest = json.loads((root / "manifest.json").read_text())
+def run(directory, model_id, module, weights_path, *, zarr_io=None):
+    """Choose either a legacy run directory or a standalone Zarr exchange."""
+    if (directory is None) == (zarr_io is None):
+        raise ValueError("choose one storage mode")
+    manifest = None
+    if directory is not None:
+        root = Path(directory)
+        manifest = json.loads((root / "manifest.json").read_text())
     stage = "declaration"
     try:
         if not model_id or not module:
@@ -33,7 +38,15 @@ def run(directory, model_id, module, weights_path):
                 "offline weight checksum mismatch; prepare pinned weights first"
             )
         stage = "input"
-        access = StoredFields(root)
+        if zarr_io is None:
+            access = StoredFields(root)
+        else:
+            from utils.zarr_fields import ZarrFields
+
+            source, variable, target = zarr_io
+            if Path(target).exists():
+                raise FileExistsError(target)
+            access = ZarrFields(source, variable)
         observations = access.observations(requirements)
         adapter.validate_input(observations)
         stage = "prepare"
@@ -43,21 +56,35 @@ def run(directory, model_id, module, weights_path):
         stage = "output"
         validate_forecast(forecast, output, observations)
         stage = "store"
-        add_forecast(root, model_id, capabilities.version, spec.sha256, forecast)
+        if zarr_io is None:
+            add_forecast(root, model_id, capabilities.version, spec.sha256, forecast)
+        else:
+            access.write_forecast(target, forecast, observations, adapter)
     except Exception as exc:
-        manifest.update(status="failed", error=str(exc), failure_stage=stage)
-        save_manifest(root, manifest)
+        if manifest is not None:
+            manifest.update(status="failed", error=str(exc), failure_stage=stage)
+            save_manifest(root, manifest)
         raise
     return forecast
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--run", required=True)
+    storage = parser.add_mutually_exclusive_group(required=True)
+    storage.add_argument("--run")
+    storage.add_argument(
+        "--zarr", nargs=3, metavar=("OBSERVATIONS", "VARIABLE", "FORECAST")
+    )
     parser.add_argument("--weights", required=True)
     args = parser.parse_args()
     model_id = os.environ.get("NIB_MODEL")
-    run(args.run, model_id, os.environ.get("NIB_ADAPTER_MODULE"), args.weights)
+    run(
+        args.run,
+        model_id,
+        os.environ.get("NIB_ADAPTER_MODULE"),
+        args.weights,
+        zarr_io=args.zarr,
+    )
     print(model_id)
 
 

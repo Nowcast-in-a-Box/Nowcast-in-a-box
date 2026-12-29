@@ -19,7 +19,6 @@ from collections.abc import Mapping
 from pathlib import Path
 
 import yaml
-
 from interfaces.data import request_from_mapping
 from interfaces.errors import ConstraintError
 
@@ -128,7 +127,16 @@ def run(
     print("loaded fields   :", bundle["metadata"]["n_channel_fields"])
 
     if output_zarr:
-        if request.source == "cma_radar":
+        options = (config.get("output") or {}).get("zarr")
+        profile = options.get("profile") if isinstance(options, Mapping) else None
+        if profile == "radar-exchange":
+            from utils.radar_observations import write_radar_bundle
+
+            if overwrite_zarr:
+                raise ConstraintError("radar-exchange requires a new store")
+            written = write_radar_bundle(bundle, output_zarr, options)
+            spec_label = "NiB radar exchange draft"
+        elif request.source == "cma_radar":
             from adapters.cma_radar.zarr_io import write_cma_zarr
 
             written = write_cma_zarr(
