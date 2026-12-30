@@ -1,0 +1,12 @@
+source: dmi_odim_fullrange
+data_dir: dmi_odim_fullrange/raw
+initial_time: "2026-12-10T09:30:00Z"
+interval_minutes: 10
+history_steps: 3
+channels: [dbz]
+region:
+  bbox: [8, 54, 13, 58]
+output:
+  zarr:
+    profile: radar-exchange
+    path: runs/dmi/observations.zarr

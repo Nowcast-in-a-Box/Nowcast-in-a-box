@@ -214,19 +214,25 @@ def _read_crop(path: Path, window: Window = IRENE_WINDOW) -> tuple[np.ndarray, d
     with rasterio.open(path) as source:
         if source.count != 1 or source.crs is None:
             raise ValueError(f"{path.name} must be a one-band GeoTIFF with a CRS")
+        if not source.crs.is_projected or source.crs.linear_units_factor[1] != 1:
+            raise ValueError(f"{path.name} requires a projected grid in metres")
         if (
             source.width < window.col_off + window.width
             or source.height < window.row_off + window.height
         ):
             raise ValueError(f"{path.name} does not cover the requested IRENE domain")
         transform = source.window_transform(window)
+        if transform.b or transform.d or transform.a <= 0 or transform.e >= 0:
+            raise ValueError(f"{path.name} requires a north-up grid without rotation")
         values = source.read(1, window=window).astype(np.float32, copy=False)
-        if source.nodata is not None:
-            values = np.where(values == source.nodata, np.nan, values)
+        # Some DPC SRI files omit the TIFF NoData tag but still encode -9999.
+        nodata = source.nodata if source.nodata is not None else -9999
+        values = np.where(values == nodata, np.nan, values)
     x = transform.c + (np.arange(values.shape[1], dtype=np.float64) + 0.5) * transform.a
     y = transform.f + (np.arange(values.shape[0], dtype=np.float64) + 0.5) * transform.e
     return np.flipud(values).copy(), {
         "crs": source.crs.to_wkt(),
+        "axis_units": "m",
         "x": x,
         "y": y[::-1].copy(),
     }
@@ -241,6 +247,7 @@ def create(
     *,
     domain_size: int = 256,
     crop_window: Window | None = None,
+    export_zarr: bool = False,
 ) -> Path:
     index = scans(data)
     times = [
@@ -290,6 +297,17 @@ def create(
     directory = create_run(
         runs, run_id, run_window, grid, atlas_revision=atlas_revision
     )
+    if export_zarr:
+        from utils.radar_observations import write_context
+
+        write_context(
+            run_window,
+            grid,
+            directory / "inputs" / "observations.zarr",
+            variable="rain_rate",
+            standard_name="rainfall_rate",
+            long_name="DPC surface rainfall intensity",
+        )
     raw = directory / "inputs" / "dpc"
     raw.mkdir(parents=True)
     for time in times:
@@ -318,6 +336,11 @@ def main() -> None:
     parser.add_argument("--window-width", type=int, help="DPC native crop width")
     parser.add_argument("--window-height", type=int, help="DPC native crop height")
     parser.add_argument("--event")
+    parser.add_argument(
+        "--export-zarr",
+        action="store_true",
+        help="Also write the cropped context as observations.zarr",
+    )
     parser.add_argument("--list-samples", action="store_true")
     parser.add_argument("--offset", type=int, default=0)
     parser.add_argument("--limit", type=int, default=100)
@@ -355,6 +378,7 @@ def main() -> None:
         args.atlas_revision,
         domain_size=args.domain_size,
         crop_window=crop_window,
+        export_zarr=args.export_zarr,
     )
     print(
         json.dumps(

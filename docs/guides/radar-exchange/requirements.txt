@@ -1,0 +1,9 @@
+# Python 3.12 tutorial and optional reader integration tests
+numpy==2.3.5
+xarray==2026.9.0
+pyproj==3.8.0
+zarr==3.4.2
+numcodecs==0.17.1
+h5py==3.16.0
+rasterio==1.4.4
+PyYAML==6.0.3

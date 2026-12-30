@@ -1,0 +1,12 @@
+source: goes19_abi
+data_dir: .
+initial_time: "2025-04-10T12:00:28.4Z"
+interval_minutes: 1
+history_steps: 1
+channels: [C02, C13, C15]
+region:
+  bbox: [-180, -90, 180, 90]
+output:
+  zarr:
+    profile: satellite-exchange
+    path: runs/goes/observations.zarr
