@@ -1,0 +1,7 @@
+{
+  "input_name": "input_sequence",
+  "output_name": "forecast",
+  "scale": 75.0,
+  "clip": [0.0, 75.0],
+  "reject_negative": true
+}

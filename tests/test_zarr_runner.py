@@ -15,7 +15,7 @@ if any(find_spec(dep) is None for dep in ("xarray", "zarr", "pyproj")):
 import numpy as np
 import xarray as xr
 
-from adapters import model_runner
+from adapters import zarr_model_runner as model_runner
 from docs.templates.model.zarr_io import prepare_input, unpack_output
 from interfaces.model import InputRequirements, OutputSpecification
 from utils.model_contract import validate_input
@@ -124,6 +124,28 @@ class RunnerTest(unittest.TestCase):
             )
         with self.assertRaises(FileExistsError):
             self.invoke()
+
+    def test_no_run_directory_mode(self):
+        with patch.object(
+            sys, "argv", ["model_run", "--run", "/run", "--weights", "x"]
+        ):
+            with self.assertRaises(SystemExit) as error:
+                model_runner.main()
+        self.assertEqual(error.exception.code, 2)
+        self.assertFalse(self.dst.exists())
+
+    def test_npz_rejected(self):
+        self.src = self.src.parent / "context.npz"
+        np.savez(self.src, values=self.values)
+        with self.assertRaisesRegex(ValueError, "Zarr v2"):
+            self.invoke()
+        self.assertFalse(self.dst.exists())
+
+    def test_invalid_destination(self):
+        for self.dst in (self.src.parent / "fields.npz", self.src / "forecast.zarr"):
+            with self.assertRaisesRegex(ValueError, "destination"):
+                self.invoke()
+            self.assertFalse(self.dst.exists())
 
     def test_wrong_weights(self):
         self.weights.write_bytes(b"changed")

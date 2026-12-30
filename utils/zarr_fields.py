@@ -1,4 +1,4 @@
-"""Optional consolidated Zarr v2 storage for projected radar model inputs and outputs.
+"""Consolidated Zarr v2 storage for projected radar model inputs and outputs.
 
 The reader must have produced the declared model grid before this boundary.
 No interpolation, unit conversion, temporal filling or model normalization occurs here.

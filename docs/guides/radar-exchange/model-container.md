@@ -2,9 +2,59 @@
 
 **Draft 0.1.0 · offline batch inference**
 
-One invocation reads one observation window and writes one forecast for one initialization. This draft covers the optional Zarr path in the shared NiB model runner. The standard run directory with a manifest and NPZ files remains available.
+The model container accepts only a consolidated observation Zarr v2 directory and writes a fresh forecast Zarr v2 directory. One invocation processes one initialization. New images use `adapters/zarr_model_runner.py`. Older images outside this draft use a separate entry point.
 
-## What the model author provides
+## Wrap an existing inference pipeline
+
+Keep the trained network, checkpoint and inference code. At the input boundary, turn
+decoded observations into the tensors the contributor uses. At the output boundary,
+undo the contributor's transforms, restore masks and coordinates, and write physical
+values to forecast.zarr. Packaging requires no retraining. A new physical quantity,
+sampling interval or domain still needs scientific validation.
+
+Ask for a runnable model or checkpoint plus architecture and loading code, backend
+versions, one input window and its reference output. Record tensor names, axis
+order, history length, grid spacing, missing-data rules, normalization, units,
+forecast leads and any crop or ensemble dimension. A state dictionary alone does
+not specify these details.
+
+### Configuration-only ONNX example
+
+The [CPU adapter](../../templates/model/onnx/adapter.py) handles one self-contained
+ONNX file with float32 tensors [1, time, y, x], complete input, the same projected
+grid and quantity, deterministic output and regular leads. It optionally rejects
+negative inputs, clips to the configured bounds, divides by scale, runs the model,
+then multiplies by scale and clips the decoded result. It cannot infer these rules
+from a filename. Use [backend.json](../../templates/model/onnx/backend.json) only
+when it matches the contributor's original preprocessing. For other transforms
+or PyTorch inference use the custom adapter below.
+
+From the repository root, with Atlas initialized, set WEIGHT_DIR to a private
+directory holding NowcastNet.onnx and provide the model-ready CMA example under
+inputs. The commands below use Bash. Build once, then reuse the image with a
+different read-only model configuration and checkpoint. Set NIB_MODEL to the
+Atlas id. For a new model use its own declaration and SHA-256.
+
+```sh
+docker build -f docs/templates/model/onnx/Dockerfile -t nib-onnx:zarr .
+mkdir model-config output-onnx
+cp atlas/contracts/models/cma_radar/nowcastnet.json model-config/declaration.json
+cp docs/templates/model/onnx/backend.json model-config/
+docker run --rm --pull=never --network none -e NIB_MODEL=nowcastnet \
+  -v "$PWD/model-config:/model:ro" -v "$WEIGHT_DIR:/weights:ro" \
+  -v "$PWD/inputs:/inputs:ro" -v "$PWD/output-onnx:/out" \
+  nib-onnx:zarr --weights /weights/NowcastNet.onnx \
+  --zarr /inputs/observations.zarr reflectivity /out/forecast.zarr
+python docs/guides/radar-exchange/validate.py forecast output-onnx/forecast.zarr
+```
+
+The original executable and a reference case remain the authority for checking
+the new wrapper. Compare arrays, masks, units, timestamps and grid coordinates
+outside the container. Use the same random seed for stochastic models when possible.
+
+### Custom adapter
+
+What the model author provides
 
 1. Register the model through the [NiB contribution process](../model-contribution.md). The Atlas declaration under `atlas/contracts/models/<data>/<model>.json` defines the model ID, version, paired reader, history length, cadence, units, spatial shape, leads, missing-data policy and weight checksum. Keep one authoritative declaration.
 2. Start from the [adapter template](../../templates/model/adapter.py). Implement `prepare` and `predict` in the adapter. Keep backend normalization, padding, batch axes and inverse transforms inside that adapter. An [input/output example](../../templates/model/zarr_io.py) shows the physical-field boundary.
@@ -45,7 +95,7 @@ docker run --rm --pull=never --network none \
 python docs/guides/radar-exchange/validate.py forecast output/forecast.zarr
 ```
 
-Choose either `--run DIRECTORY` or `--zarr INPUT_STORE FIELD OUTPUT_STORE`. The latter reads directly from Zarr and writes directly to Zarr. It does not create a handler run, update an NPZ manifest or run diagnostics. A successful process returns status 0. Treat any nonzero exit as failure. Check the error, retain the inputs and choose an unused output path before retrying.
+Use `--zarr INPUT_STORE FIELD OUTPUT_STORE`. The input must contain `.zmetadata`. The destination must end in `.zarr` and sit outside the input store. Run directories and NPZ files are rejected. The handler must prepare the input before launch and downstream diagnostics need a Zarr reader. A successful process returns status 0. Treat any nonzero exit as failure. Check the error, retain the inputs and choose an unused output path before retrying.
 
 ## Forecast time and model identity
 
