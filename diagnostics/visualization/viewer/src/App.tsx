@@ -40,7 +40,7 @@ function Workspace({bundle,bundleUrl}:{bundle:Bundle;bundleUrl:string}) {
   const [layers,setLayers]=useState<Record<LayerName,LayerSetting>>({
     weather:{visible:true,opacity:.96},terrain:{visible:true,opacity:.56},boundaries:{visible:true,opacity:1},
   });
-  const [collapsed,setCollapsed]=useState(false);
+  const [collapsed,setCollapsed]=useState(true);
   const [selected,setSelected]=useState(0);
   const [displayed,setDisplayed]=useState(0);
   const [loading,setLoading]=useState(true);
@@ -173,7 +173,7 @@ function Workspace({bundle,bundleUrl}:{bundle:Bundle;bundleUrl:string}) {
 
   return <main className={'workspace '+(collapsed?'sidebar-collapsed':'')}>
     <header className="toolbar">
-      <div className="brand"><strong>NiB</strong><span>Visualization</span></div>
+      <button className="layer-toggle" aria-expanded={!collapsed} onClick={()=>setCollapsed(v=>!v)}>Layers</button>
       <h1 title={bundle.title}>{bundle.title}</h1><span className="mock-badge" title={bundle.notice}>{bundle.notice}</span>
       <button className="export" disabled={playing||loading||Boolean(error)} title={playing?'Pause playback to export the current view':undefined} onClick={()=>{const link=download.current!;link.href=controller.current!.exportPng(displayed);link.click()}}><DownloadSimple size={20}/>Export view</button>
       <a ref={download} hidden download={`nib-map-${displayed.toString().padStart(4,'0')}.png`}>Download map PNG</a>
@@ -188,7 +188,7 @@ function Workspace({bundle,bundleUrl}:{bundle:Bundle;bundleUrl:string}) {
         </section>)}
         <p className="layer-help"><Info size={18}/>Toggle each layer independently</p>
         <div className="sidebar-bottom">
-          <details className="color-settings"><summary><span><SlidersHorizontal size={16} aria-hidden="true"/>Color scale</span><CaretDown/></summary><p>Fixed at {labels.formatScaleValue(style.min)}–{labels.formatScaleValue(style.max)} {bundle.units} throughout playback.</p><label>Display threshold <output>{labels.formatScaleValue(threshold)} {bundle.units}</output><input aria-label="Display threshold" type="range" min={style.min} max={style.max} step={style.step} value={threshold} style={rangeStyle(threshold,style.min,style.max)} onChange={e=>setThreshold(Number(e.target.value))}/></label><button className="text-button" onClick={()=>setThreshold(style.min)}>Reset color scale</button></details>
+          <details className="color-settings"><summary><span><SlidersHorizontal size={16} aria-hidden="true"/>Color scale</span><CaretDown/></summary><p>Fixed at {labels.formatScaleValue(style.min)}–{labels.formatScaleValue(style.max)} {bundle.units} throughout playback. {style.breaks && 'Zero and missing values are transparent. Values above 100 mm/h are magenta.'}</p><label>Display threshold <output>{style.breaks ? threshold : labels.formatScaleValue(threshold)} {bundle.units}</output><input aria-label="Display threshold" type="range" min={style.min} max={style.max} step={style.step} value={threshold} style={rangeStyle(threshold,style.min,style.max)} onChange={e=>setThreshold(Number(e.target.value))}/></label><button className="text-button" onClick={()=>setThreshold(style.min)}>Reset color scale</button></details>
           <button className="sources-button" onClick={()=>setShowSources(true)}><span><Database size={16} aria-hidden="true"/>Data & sources</span><CaretRight/></button>
         </div>
       </div>
@@ -198,7 +198,7 @@ function Workspace({bundle,bundleUrl}:{bundle:Bundle;bundleUrl:string}) {
         <div className="map" ref={target} aria-label="Weather map: drag to pan, scroll to zoom" tabIndex={0}/>
         <div className="map-controls"><div className="zoom-group"><button aria-label="Zoom in" title="Zoom in" onClick={()=>controller.current?.zoom(1)}><Plus/></button><button aria-label="Zoom out" title="Zoom out" onClick={()=>controller.current?.zoom(-1)}><Minus/></button></div><button className="fit-button" aria-label="Fit to data extent" title="Fit to data extent" onClick={()=>controller.current?.fit()}><CornersOut/><span>Data</span></button><button className="fit-button" aria-label="View global extent" title="View global extent" onClick={()=>controller.current?.fitWorld()}><GlobeHemisphereEast/><span>World</span></button></div>
         {error&&<div className="map-status error" role="alert">{error}<button onClick={()=>setRetry(n=>n+1)}>Retry</button></div>}
-        <div className={'legend '+(layers.weather.visible?'':'hidden-weather')}><strong>{bundle.variable} <span className="legend-unit">{bundle.units}</span>{!layers.weather.visible&&<span> · Hidden</span>}</strong><canvas width="520" height="28" ref={legend} aria-label={`${bundle.variable} color scale, ${labels.formatScaleValue(style.min)} to ${labels.formatScaleValue(style.max)} ${bundle.units}`}/><div className="legend-ticks">{labels.legendTicks(style.min,style.max).map(v=><span key={v} style={{left:`${(v-style.min)/(style.max-style.min)*100}%`}}>{labels.formatScaleValue(v)}</span>)}</div></div>
+        <div className={'legend '+(layers.weather.visible?'':'hidden-weather')}><strong>{bundle.variable} <span className="legend-unit">{bundle.units}</span>{!layers.weather.visible&&<span> · Hidden</span>}</strong><canvas width="520" height="28" ref={legend} aria-label={`${bundle.variable} color scale, ${labels.formatScaleValue(style.min)} to ${labels.formatScaleValue(style.max)} ${bundle.units}`}/><div className="legend-ticks">{labels.scaleLabels(style).map(({position,text})=><span key={text} style={{left:`${position*100}%`}}>{text}</span>)}</div></div>
         <button className="attribution" onClick={()=>setShowSources(true)}>WMO · NOAA/NCEI ETOPO <span>| Sources & notes</span></button>
       </div>
       <footer className="timeline" aria-label="Time controls">

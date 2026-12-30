@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"crypto/sha256"
+	_ "embed"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -10,7 +11,12 @@ import (
 	"slices"
 	"strconv"
 	"time"
+
+	"github.com/Nowcast-in-a-Box/Nowcast-in-a-box/handler/internal/platform"
 )
+
+//go:embed dpc_target.py
+var dpcTarget string
 
 // RadarScan describes the reader's last scan, including times that do not
 // yet form a contiguous input window. Never infer arrival from file mtime.
@@ -25,6 +31,8 @@ type RadarScan struct {
 }
 
 type pendingCheck struct {
+	Arco       bool      `json:"arco,omitempty"`
+	DPC        bool      `json:"dpc,omitempty"`
 	Echo       bool      `json:"echo,omitempty"`
 	Run        string    `json:"run"`
 	Folder     string    `json:"folder"`
@@ -64,7 +72,7 @@ func radarChildren(root string) ([]string, error) {
 // Suppress metrics only in this execution's copy. The saved request retains
 // the original models, methods, thresholds and region for the later check.
 func (s *Server) deferRadarMetrics(id, root, data string, r *RuntimeRequest) error {
-	if r.DataID != "cma_radar" || len(r.Metrics) == 0 {
+	if (!ireneSource(r.DataID) && r.DataID != arcoData) || len(r.Metrics) == 0 {
 		return nil
 	}
 	s.jobsMu.Lock()
@@ -77,7 +85,7 @@ func (s *Server) deferRadarMetrics(id, root, data string, r *RuntimeRequest) err
 	if err != nil {
 		return err
 	}
-	pending := pendingCheck{Run: id, Folder: data, Echo: len(r.Models) == 1 && r.Models[0] == ireneModel}
+	pending := pendingCheck{Arco: r.DataID == arcoData, DPC: r.DataID == ireneData, Run: id, Folder: data, Echo: r.DataID == "cma_radar" && len(r.Models) == 1 && r.Models[0] == ireneModel}
 	for _, dir := range dirs {
 		var m radarManifest
 		if !readResultJSON(filepath.Join(dir, "manifest.json"), &m) {
@@ -110,18 +118,36 @@ func (s *Server) scheduleRadarVerification(t *Trigger) {
 		if !idPattern.MatchString(p.Run) || time.Now().Before(p.RetryAfter) {
 			continue
 		}
-		if p.Folder != s.dataRoot("cma_radar") {
+		dataID := "cma_radar"
+		if p.Arco {
+			dataID = arcoData
+		}
+		if p.DPC {
+			dataID = ireneData
+		}
+		if p.Folder != s.dataRoot(dataID) {
 			if t.VerificationError == "" {
 				s.updateTrigger(t.ID, func(x *Trigger) { x.VerificationError = "Restore the original radar folder to verify saved runs." })
 			}
 			continue
 		}
 		complete := true
+		var scans map[time.Time]bool
+		if p.DPC {
+			scans, _ = dpcIndex(p.Folder)
+		}
 		for _, start := range p.Starts {
+			if p.DPC {
+				if !dpcComplete(scans, start) {
+					complete = false
+					break
+				}
+				continue
+			}
 			if _, known := ready[start]; !known && len(start) >= 10 && (len(t.windows) == 500 || t.StartSource == triggerStartOrder) {
 				stamp, err := time.Parse(time.RFC3339, start)
 				if err == nil {
-					page, e := s.listSamples(s.serviceContext(), "cma_radar", 0, 500, stamp.Format("20060102"))
+					page, e := s.listSamples(s.serviceContext(), dataID, 0, 500, stamp.Format("20060102"))
 					if e == nil {
 						for _, w := range decodeSampleWindows(page) {
 							echoReady[w.Start] = w.EchoTargetAvailable != nil && *w.EchoTargetAvailable
@@ -182,7 +208,7 @@ func (s *Server) scheduleRadarVerification(t *Trigger) {
 func (s *Server) verifySavedRadar(trigger string, p pendingCheck) error {
 	root := filepath.Join(s.Config.Paths.Runs, p.Run)
 	var job Job
-	if !readResultJSON(filepath.Join(root, "job.json"), &job) || job.ID != p.Run || job.TriggerID != trigger || job.Request.DataID != "cma_radar" || len(job.Request.Metrics) == 0 {
+	if !readResultJSON(filepath.Join(root, "job.json"), &job) || job.ID != p.Run || job.TriggerID != trigger || (!ireneSource(job.Request.DataID) && job.Request.DataID != arcoData) || p.Arco != (job.Request.DataID == arcoData) || p.DPC != (job.Request.DataID == ireneData) || len(job.Request.Metrics) == 0 {
 		return fmt.Errorf("saved radar request unavailable")
 	}
 	var m radarManifest
@@ -194,7 +220,7 @@ func (s *Server) verifySavedRadar(trigger string, p pendingCheck) error {
 			return nil
 		}
 	}
-	data, catalog, err := s.dataPaths("cma_radar")
+	data, catalog, err := s.dataPaths(job.Request.DataID)
 	if err != nil {
 		return err
 	}
@@ -232,7 +258,19 @@ func (s *Server) attachRadarTarget(ctx context.Context, dir, data, catalog strin
 	if !readResultJSON(path, &original) {
 		return fmt.Errorf("cannot load saved radar sample")
 	}
-	if original.Observations["target"] != nil {
+	if original.Observations["target"] != nil && r.DataID != ireneData {
+		return nil
+	}
+	if r.DataID == ireneData {
+		args := []string{"run", "--rm", "--pull=never", "--network", "none", "--platform", irenePlatform, "--read-only", "--tmpfs", "/tmp", "-v", volumeSpec(dir, "/run", false), "-v", volumeSpec(data, "/data", true)}
+		if u := platform.ContainerUser(); u != "" {
+			args = append(args, "--user", u)
+		}
+		args = append(args, "--entrypoint", "/opt/venv/bin/python", dpcReaderImage, "-c", dpcTarget, "--run", "/run", "--data", "/data")
+		code, out, e := s.docker(ctx, args...)
+		if e != nil || code != 0 {
+			return fmt.Errorf("attach DPC observations: %v %s", e, out)
+		}
 		return nil
 	}
 	first, err := time.Parse(time.RFC3339, original.Sample.Start)

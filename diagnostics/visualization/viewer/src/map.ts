@@ -11,7 +11,7 @@ import type {Bundle, LayerName, LayerSetting} from './types';
 import {awaitStableRender, SelectionGate} from './playback';
 import {compositeLayers} from './map-export';
 
-import {exportIdentity, formatScaleValue, legendTicks, resolveAssetUrl} from './bundle';
+import {exportIdentity, formatScaleValue, scaleLabels, resolveAssetUrl} from './bundle';
 export const rgb = (c: number[]) => c.map(v => Math.round(v * 255));
 
 export class MapController {
@@ -82,6 +82,14 @@ export class MapController {
 
   private weatherStyle(threshold: number) {
     const s = this.bundle.weather_style;
+    if (s.breaks) {
+      const limits = s.breaks;
+      return {color: ['case',
+        ['any', ['==',['band',2],0], ['<=',['band',1],0], ['<',['band',1],threshold]], [0,0,0,0],
+        ...s.colors.flatMap((color,i)=>[['<=',['band',1],limits[i+1]], [...rgb(color),1]]),
+        [...rgb(s.over),1]
+      ] as ExpressionValue};
+    }
     return {color: [
       'case', ['any', ['==', ['band', 2], 0], ['<', ['band', 1], threshold]], [0, 0, 0, 0],
       ['>', ['band', 1], s.max], [...rgb(s.over), 1],
@@ -284,6 +292,15 @@ export class MapController {
     }
   }
 
+  drawView(ctx: CanvasRenderingContext2D, size: number[]) {
+    const weather = this.presentedWeather();
+    compositeLayers(ctx, [
+      {selector: `.${this.terrain.getClassName()}`, visible: this.terrain.getVisible()},
+      {selector: `.${weather.getClassName()}`, visible: weather.getVisible()},
+      {selector: `.${this.boundaries.getClassName()}`, visible: this.boundaries.getVisible()},
+    ], selector => this.map.getViewport()!.querySelector<HTMLElement>(selector), size);
+  }
+
   exportPng(index: number) {
     this.map.renderSync();
     const size = this.map.getSize()!;
@@ -309,7 +326,7 @@ export class MapController {
     ctx.font = 'bold 16px sans-serif';
     const title = wrap(`${this.bundle.title} | ${frame.valid_time} | ${this.bundle.notice}`, size[0] - 32);
     ctx.font = '12px sans-serif';
-    const layerNote = `Layers: weather ${weather.getVisible() ? 'on' : 'off'} / terrain ${this.terrain.getVisible() ? 'on' : 'off'} / boundaries ${this.boundaries.getVisible() ? 'on' : 'off'}; display threshold ${formatScaleValue(this.threshold)} ${this.bundle.units}.`;
+    const layerNote = `Layers: weather ${weather.getVisible() ? 'on' : 'off'} / terrain ${this.terrain.getVisible() ? 'on' : 'off'} / boundaries ${this.boundaries.getVisible() ? 'on' : 'off'}; display threshold ${this.bundle.weather_style.breaks ? this.threshold : formatScaleValue(this.threshold)} ${this.bundle.units}.`;
     const notes = wrap(`${exportIdentity(this.bundle)}. ${this.bundle.variable}. ${layerNote} Display grid ${this.bundle.shape[1]} × ${this.bundle.shape[0]}; current view screenshot. ${this.bundle.boundaries.attribution} ${this.bundle.terrain.attribution} ${this.bundle.boundaries.disclaimer}`, size[0] - 32);
     const legendHeight = weather.getVisible() ? 48 : 0;
     const footerHeight = 30 + title.length * 22 + legendHeight + notes.length * 17;
@@ -318,11 +335,7 @@ export class MapController {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     // Hidden OpenLayers canvases may retain old pixels: compose only the
     // presented weather buffer plus the other visible layers.
-    compositeLayers(ctx, [
-      {selector: `.${this.terrain.getClassName()}`, visible: this.terrain.getVisible()},
-      {selector: `.${weather.getClassName()}`, visible: weather.getVisible()},
-      {selector: `.${this.boundaries.getClassName()}`, visible: this.boundaries.getVisible()},
-    ], selector => this.map.getViewport()!.querySelector<HTMLElement>(selector), size);
+    this.drawView(ctx, size);
     ctx.fillStyle = '#fff'; ctx.fillRect(0, size[1], canvas.width, footerHeight);
     ctx.fillStyle = '#1c303c'; ctx.font = 'bold 16px sans-serif';
     let y = size[1] + 26;
@@ -330,13 +343,12 @@ export class MapController {
     ctx.font = '12px sans-serif';
     if (weather.getVisible()) {
       const colors = this.bundle.weather_style.colors, width = Math.min(360, size[0] - 32);
-      const style = this.bundle.weather_style, span = style.max - style.min;
+      const style = this.bundle.weather_style;
       colors.forEach((color, i) => {ctx.fillStyle = `rgb(${rgb(color).join(',')})`; ctx.fillRect(16 + i * width / colors.length, y, width / colors.length + 1, 12);});
       ctx.fillStyle = '#33424c';
-      for (const tick of legendTicks(style.min, style.max)) {
-        const place = (tick - style.min) / span;
+      for (const {position:place,text} of scaleLabels(style)) {
         ctx.textAlign = place <= 0 ? 'left' : place >= 1 ? 'right' : 'center';
-        ctx.fillText(formatScaleValue(tick), 16 + place * width, y + 27);
+        ctx.fillText(text, 16 + place * width, y + 27);
       }
       ctx.textAlign = 'left'; y += legendHeight;
     }

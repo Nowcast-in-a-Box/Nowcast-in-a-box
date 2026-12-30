@@ -62,6 +62,11 @@ func (s *Server) handleSourceScan(w http.ResponseWriter, r *http.Request) {
 		files++
 		var stamp time.Time
 		switch id {
+		case arcoData:
+			if len(d.Name()) != len("2006-01-02T1504.npy") || !strings.HasSuffix(d.Name(), ".npy") {
+				return nil
+			}
+			stamp, err = time.Parse("2006-01-02T1504.npy", d.Name())
 		case "cma_radar":
 			m := crefStamp.FindStringSubmatch(d.Name())
 			if m == nil {
@@ -105,7 +110,7 @@ func (s *Server) handleSourceScan(w http.ResponseWriter, r *http.Request) {
 		result["last"] = last
 		result["sample"] = filepath.Base(sample)
 		step := 6 * time.Minute
-		if id == "dpc_sri_geotiff" {
+		if id == "dpc_sri_geotiff" || id == arcoData {
 			step = 5 * time.Minute
 		}
 		aligned := true

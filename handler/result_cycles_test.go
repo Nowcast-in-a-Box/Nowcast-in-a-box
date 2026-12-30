@@ -48,4 +48,14 @@ func TestResultCyclesSelectLatestAvailableIssueTime(t *testing.T) {
 	if err != nil || len(pending) != 3 || !pending[0].HasMetrics || pending[1].HasMetrics || !pending[2].HasMetrics {
 		t.Fatalf("verification cycles including unscored forecasts: %+v, %v", pending, err)
 	}
+
+	write("20261221T000000Z-live/manifest.json", `{"id":"20261221T000000Z-live","schema":"nib.run.v2","sample":{"sample_id":"live","init_time":"2026-07-02T00:00:00Z"},"forecasts":{"model":{}},"observations":{"context":{},"target":null}}`)
+	pending, err = resultCycles(root, "metrics", true)
+	if err != nil || len(pending) != 4 || !pending[0].Waiting || pending[0].HasMetrics || pending[0].SampleID != "live" {
+		t.Fatalf("waiting cycle: %+v, %v", pending, err)
+	}
+	metrics, err = resultCycles(root, "metrics", false)
+	if err != nil || len(metrics) != 2 {
+		t.Fatalf("waiting forecast leaked into scored cycles: %+v, %v", metrics, err)
+	}
 }

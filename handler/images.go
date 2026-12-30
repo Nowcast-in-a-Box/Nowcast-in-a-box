@@ -134,6 +134,14 @@ func (s *Server) ensureImage(ctx context.Context, image string) (string, error) 
 		}
 		return image, nil
 	}
+	if image == "nib-opera:desktop-2" && s.Resources != nil {
+		root := s.Resources.Root
+		code, out, e := s.docker(ctx, "build", "-f", filepath.Join(root, "adapters/mlcast_opera_plus_it_vmi/Dockerfile.desktop"), "-t", image, root)
+		if code != 0 || e != nil {
+			return "", fmt.Errorf("build OPERA runtime: %v %s", e, out)
+		}
+		return image, nil
+	}
 	if container := s.ireneLocalContainer(image); container != nil {
 		build := container.Build
 		root := s.Resources.Root

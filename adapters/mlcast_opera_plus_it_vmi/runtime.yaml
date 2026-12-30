@@ -1,0 +1,21 @@
+schema: nib.resource.v1
+kind: data
+id: mlcast_opera_plus_it_vmi
+product_id: opera-plus-it-vmi
+name: ArcoDataHub OPERA + DPC VMI
+data:
+  path: "."
+  kind: directory
+verification:
+  level_min: 0
+  level_max: 75
+  unit: dBZ
+container:
+  image: nib-opera:desktop-2
+  build:
+    context: "."
+    dockerfile: adapters/mlcast_opera_plus_it_vmi/Dockerfile.desktop
+  entrypoint: ["reader", "--data", "/inputs/data"]
+  mounts:
+    - name: data
+      target: /inputs/data

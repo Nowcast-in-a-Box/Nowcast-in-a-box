@@ -106,7 +106,7 @@
   .trigger-dialog .trigger-form .field { max-width:none; }
   .panel + .panel { margin-top: 18px; }
   .panel.editor-dialog { margin: auto; }
-  /* The Desktop workflow editor is an inline dialog and scrolls with the page. */
+  /* The Desktop pipeline editor is an inline dialog and scrolls with the page. */
   body:has(dialog:modal) { overflow: hidden; }
   .section-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
   .heading-note { font-size: 12px; color: var(--muted); }
@@ -280,7 +280,7 @@
   summary { cursor: pointer; padding: 10px 0; font-weight: 500; }
   @media (max-width: 680px) { .field input, .field select, .field textarea { font-size: 16px; } }
   main > section { display:none; }
-  body[data-page="dashboard"] #dashboard-view, body[data-page="settings"] #management, body[data-page="orders"] :is(#orders-view,#import,#runs), body[data-page="triggers"] #triggers-view { display:block; }
+  body[data-page="dashboard"] #dashboard-view, body[data-page="settings"] #management, body[data-page="orders"] :is(#orders-view,#import,#runs), body[data-page="triggers"] #triggers-view, body[data-desktop][data-page="tools"] #desktop-tools { display:block; }
   #triggers-view { margin-top: 0; }
   [hidden] { display:none !important; }
   #status-chip:not(.runtime-status--disconnected) { display:none; }
@@ -617,7 +617,7 @@
   body[data-desktop][data-run-detail] #runs > :not(#run-inspector) { display: none !important; }
   body[data-desktop][data-run-detail] #run-inspector { margin-top: 0; border-top: 0; padding-top: 0; }
   #desktop-back-results { margin-bottom: 10px; }
-  body[data-desktop] #first-run, body[data-desktop] .desktop-legacy { display: none !important; }
+  body[data-desktop] .desktop-legacy { display: none !important; }
   .forecast-folder { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 8px 0; }
   .forecast-folder code { overflow-wrap: anywhere; }
   .workflow-details { margin-top: 14px; }
@@ -708,7 +708,9 @@
   #phase-workflows :is(#orders-view, #import, #phase-topology) { padding: 14px; }
   #phase-workflows #orders-view .order-card { display: block; padding: 10px; }
   #phase-workflows #orders-view .order-actions { margin-top: 10px; justify-content: start; }
-  #phase-workflows #orders-view .order-meta { display: none; }
+  #phase-workflows #orders-view .order-meta { display:flex; flex-wrap:wrap; gap:5px 12px; font-size:12px; overflow-wrap:anywhere; }
+  #pipeline-search {width:100%;margin:8px 0}
+  #phase-workflows .order-actions .table-button {padding:5px 9px;font-size:13px}
   #phase-workflows #import { margin-bottom: 12px; }
   #phase-workflows #import .section-heading { flex-wrap: wrap; }
   #phase-workflows #import .import-row { display: grid; grid-template-columns: minmax(0, 1fr); }
@@ -902,6 +904,10 @@ body[data-desktop][data-page=data] #dataset-settings:has(#source-failure:empty) 
 #source-body tr {cursor:pointer}
 #source-body tr:has([aria-pressed=true]),#source-body tr:hover {background:#edf7ff}
 #source-body tr:has([aria-pressed=true]) {box-shadow:inset 3px 0 #087cc4}
+#dpc-online {padding:16px 20px;margin-bottom:16px;background:#f4faff;border:1px solid #c9dff3;border-radius:12px;overflow-wrap:anywhere}
+#dpc-online .history-actions {margin-top:14px}
+#dpc-online p {margin:6px 0;font-size:14px}
+#dpc-info .history-field b {max-width:75%}
 #source-board small {display:block;margin-top:12px;font-size:13px;line-height:1.45}
 #source-editor .editor-actions {margin:10px 0;padding:0;gap:6px;position:static;box-shadow:none}
 #source-editor .dataset-feedback:empty {display:none}
@@ -1025,7 +1031,72 @@ body[data-desktop] :is(#pref-grid article,#history-list,#phase-topology,#source-
 #source-quality {--accent-icon:49% 50%}
 body[data-desktop] :is(button,a.secondary,a.primary):focus-visible {outline:3px solid #2284c6;outline-offset:2px}
 body[data-desktop] button:disabled {cursor:not-allowed}
+  body[data-desktop] .brand-mark { filter:none; width:72px; height:48px; margin-inline:-7px; background:transparent; }
+  body[data-rail-collapsed] .brand-mark { width:54px; height:36px; }
+  #execution-links { display:flex; gap:20px; margin-bottom:16px; border-bottom:1px solid #dae4ef; }
+  #execution-links a { padding:10px 4px; text-decoration:none; font-weight:600; color:#496482; }
+  #execution-links a[aria-current] { color:#006bc1; box-shadow:inset 0 -3px #0087e0; }
+#phase-workflows:not(:has(#order-editor[open])) {grid-template-columns:1fr}
+#phase-workflows:not(:has(#order-editor[open])) :is(#phase-config,#phase-topology),
+#phase-workflows:has(#order-editor[open]) :is(#orders-view,#workflow-templates,#import),
+#workflow-toolbar:has(+ #phase-workflows #order-editor[open]) {display:none!important}
+#phase-workflows:not(:has(#order-editor[open])) #orders-body {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr));gap:14px}
+.feed-card {padding:14px;margin-block:12px;background:#f3f9ff;border:1px solid #d3e6f7;border-radius:10px}
+.feed-card p,.feed-card small {display:block;margin:8px 0;font-size:13px;overflow-wrap:anywhere}
+#source-local,.feed-card details,#forecast-more-host details {margin-block:10px}
+#source-editor-title {margin-bottom:12px}
+#runs-board details {margin-top:12px}
+#runs-board summary,#desktop-metric-settings summary {color:#285678;font-size:14px;cursor:pointer}
+#history-info .history-actions {margin:16px 0;gap:6px}
+#history-info .history-actions > * {padding:7px 10px;min-height:34px;font-size:13px}
+#history-body tr:has([aria-pressed=true]) {background:#eaf5ff;box-shadow:inset 3px 0 #087ccb}
+#history-info .history-field {font-size:14px}
+#desktop-cycle-controls {margin:0;gap:8px}
+#desktop-cycle-controls label {font-size:14px;font-weight:600}
+#desktop-cycle-controls .desktop-result-toolbar {margin:0 0 0 auto}
+#desktop-cycle-controls :is(button,a),#desktop-calculate-metrics {min-height:36px;padding:7px 12px;font-size:14px}
+#desktop-cycle-controls .desktop-result-toolbar button[aria-pressed=false] {background:#f1f6fb}
+#desktop-result-external {color:#086bae;border-color:transparent;background:transparent}
+#desktop-metric-controls {margin-top:10px;border-top:1px solid var(--line);padding-top:10px}
+#desktop-metric-status {flex:1 1 240px;margin:0;font-size:13px}
+#desktop-result-status:empty {display:none}
+body[data-desktop]:is([data-page="visualization"],[data-page="verification"]) #runs {margin-top:12px;padding:8px}
+body[data-desktop]:is([data-page="visualization"],[data-page="verification"]) #desktop-result-frame {display:block;height:calc(100vh - 238px)}
+body[data-desktop][data-page="verification"] #desktop-result-frame {height:calc(100vh - 294px)}
+#desktop-result-frame[hidden],.desktop-result-toolbar[hidden] {display:none!important}
+.home-start {display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.home-start p {flex:1 1 180px;margin:0;color:var(--muted);font-size:14px}
+.home-product {margin-top:10px;font-size:14px}
+.home-product summary {cursor:pointer;color:#175881}
+body:not([data-desktop]) .home-history {display:none}
+#desktop-overview .overview-card {padding:14px}
+#desktop-overview .overview-copy {display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 14px}
+body[data-desktop] #desktop-overview .overview-copy strong {font-size:17px}
+#desktop-tools .phase-actions {grid-template-columns:1fr;gap:10px}
+#desktop-tools article {display:grid;grid-template-columns:minmax(245px,1fr) 2fr auto;align-items:center;gap:16px}
+#desktop-tools article :is(h2,p,a) {margin:0}
+#desktop-tools article p {color:var(--muted);font-size:14px}
+#desktop-tools article a {min-width:175px;text-align:center}
+
+#hub-search {width:100%;min-width:0;padding:10px 12px;border:1px solid #bacce0;border-radius:8px;font:inherit}
+#model-hub .hub-filters {margin:14px 0;font-size:14px;grid-template-columns:1fr 1.45fr 1fr 1fr auto;align-items:end;gap:10px}
+#model-hub .hub-filters :is(input,button,select) {height:40px;min-height:40px;padding:7px 10px}
+@media(max-width:1150px){#model-hub .hub-filters {grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:680px){#model-hub .hub-filters {grid-template-columns:1fr}}
+#model-hub #model-hub-help {font-size:13px;margin:5px 0}
+#model-catalog .catalog-group {padding:15px}
+#model-catalog .history-actions {justify-content:flex-end}
+#model-catalog .history-actions button {padding:7px 12px;min-height:34px;font-size:14px}
+#model-catalog article[hidden],#pref-grid article[hidden],.hub-route[hidden] {display:none!important}
+#preferences #pref-grid {grid-template-columns:minmax(0,1fr)}
+#preferences .field {max-width:640px}
+#preferences .history-field {flex-wrap:wrap}
+#preferences .history-field b {overflow-wrap:anywhere}
+#preferences article > h2 {margin-bottom:16px}
+#preferences .pref-buttons {margin-block:14px}
+@media(max-width:1020px){#desktop-tools article {grid-template-columns:1fr;gap:8px;justify-items:start}}
 </style>
+<link rel="stylesheet" href="/console/art/theme.css">
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
@@ -1063,6 +1134,7 @@ body[data-desktop] button:disabled {cursor:not-allowed}
       <div class="title-group">
         <h1 id="page-title" tabindex="-1">Dashboard</h1>
         <p id="status-detail" aria-live="polite">checking handler…</p>
+        <p id="page-caption" hidden></p>
       </div>
       <div class="topbar-actions">
         <span id="status-chip" class="runtime-status" aria-live="polite"><span class="runtime-status-dot"></span><span id="status-chip-text">checking…</span></span>
@@ -1071,6 +1143,17 @@ body[data-desktop] button:disabled {cursor:not-allowed}
     </header>
 
     <main id="main" tabindex="-1">
+      <div id="execution-links" role="navigation" aria-label="Execution" hidden>
+        <a href="#history">Run history</a>
+        <a href="#triggers">Automation</a>
+      </div>
+      <section id="desktop-tools" aria-label="Local tools">
+        <div class="phase-actions">
+          <article class="panel"><h2>Reader inspection</h2><p>Browse available readers and test a local folder.</p><a class="secondary" href="#data/readers">Browse readers</a></article>
+          <article class="panel"><h2>Forecast comparison</h2><p>Compare forecasts with other models or matching observations.</p><a class="secondary" href="#visualization/compare">Compare forecasts</a></article>
+          <article class="panel"><h2>Runtime checks</h2><p>Check the local Handler and Docker engine.</p><a class="secondary" href="#settings/runtime">Open runtime checks</a></article>
+        </div>
+      </section>
       <section id="dashboard-view" class="dashboard-page" aria-label="Runtime overview">
         <div id="browser-overview" class="overview-grid">
           <article class="overview-card overview-card--primary">
@@ -1087,21 +1170,21 @@ body[data-desktop] button:disabled {cursor:not-allowed}
           </article>
         </div>
         <div id="desktop-overview" hidden>
-          <div class="phase-actions" aria-label="Start a forecast">
-            <article class="panel"><h2>Run Demo</h2><p>Use one sample from a local CMA Radar folder.</p><a class="primary" href="#orders/demo">Set up demo</a></article>
-            <article class="panel"><h2>New Workflow</h2><p>Choose your data, time windows and forecast models.</p><a class="secondary" href="#orders/new">Create workflow</a></article>
-            <article class="panel"><h2>Latest forecast</h2><p id="latest-product-hint" role="status">Looking for saved forecast products…</p><a class="secondary" id="latest-product-link" hidden>Open visualization</a></article>
+          <div class="home-start" aria-label="Start a forecast">
+            <p id="desktop-workflow-status" role="status"></p>
+            <a class="secondary" href="#orders/demo" title="Use a local CMA Radar sample">Set up demo</a>
+            <a class="primary" href="#orders/new">New pipeline</a>
           </div>
           <div class="phase-overview-detail">
-            <article class="panel"><h2>Recent workflows</h2><div id="recent-workflows" role="status">Loading workflows…</div></article>
-            <article class="panel"><h2>Data freshness</h2><p id="overview-roots" role="status">Checking configured folders…</p><p class="muted">Local archive folders have no verified live feed.</p><a href="#data">Manage data sources</a></article>
+            <article class="panel"><h2>Recent pipelines</h2><div id="recent-workflows" role="status">Loading pipelines…</div></article>
+            <article class="panel"><h2>Observation folders</h2><p id="overview-roots" role="status">Checking configured folders…</p><p class="muted">Local archive folders have no verified live feed.</p><a href="#data">Manage data resources</a></article>
           </div>
           <div class="overview-grid">
             <article class="overview-card"><div class="overview-copy"><span>Docker Engine</span><strong id="desktop-docker">Checking…</strong><small id="desktop-engine">Connecting to the local engine</small></div></article>
             <article class="overview-card" hidden><div class="overview-copy"><span>Compute</span><strong id="desktop-compute"></strong><small>GPU availability depends on the model and Docker host</small></div></article>
             <article class="overview-card"><div class="overview-copy"><span>Models</span><strong id="desktop-model-count">Checking…</strong><small>Unique models · ready on at least one source</small></div></article>
           </div>
-          <p class="workflow-note" id="desktop-workflow-status" role="status"></p>
+
         </div>
         <div id="dashboard-error" role="status"></div>
         <div id="dashboard-activity" class="dashboard-columns" hidden>
@@ -1110,12 +1193,15 @@ body[data-desktop] button:disabled {cursor:not-allowed}
               <div class="section-heading"><h2>Latest forecast visualization</h2><a id="overview-open" hidden>Open visualization →</a></div>
               <p id="overview-issue" role="status"></p>
               <div id="overview-map" hidden></div>
+              <details class="home-product"><summary>Forecast details</summary>
+                <p id="latest-product-hint" role="status"></p><a id="latest-product-link" hidden>View run</a>
+              </details>
             </div>
             <div class="section-heading"><h2 id="current-work-title">Current work</h2></div>
             <ul id="dash-running" class="activity-list"></ul>
           </section>
           <section class="panel dashboard-panel" aria-labelledby="recent-outcomes-title">
-            <div class="section-heading"><h2 id="recent-outcomes-title">Recent outcomes</h2></div>
+            <div class="section-heading"><h2 id="recent-outcomes-title">Recent outcomes</h2><a class="home-history" href="#history">View all</a></div>
             <ul id="dash-outcomes" class="activity-list"></ul>
           </section>
         </div>
@@ -1139,18 +1225,21 @@ body[data-desktop] button:disabled {cursor:not-allowed}
       <section id="model-hub" class="panel" aria-labelledby="model-hub-title">
         <h2 class="sr-only" id="model-hub-title">Forecast models</h2>
         <div class="history-tools">
-          <div id="hub-tabs" role="group" aria-label="Model views"><button value="all">All resources</button><button value="installed">Installed</button><button value="compatible">Compatible</button></div>
+          <div id="hub-tabs" role="group" aria-label="Model views"><button value="all">All models</button><button value="installed">Installed</button><button value="compatible">Compatible</button></div>
           <button class="primary" id="hub-check">Check resources</button>
         </div>
         <div class="hub-filters">
+          <label>Search<input id="hub-search" type="search" placeholder="Model name"></label>
           <label>Data compatibility<select id="hub-source"></select></label>
           <label>Task<select id="hub-task"><option value="">All tasks</option><option>Precipitation nowcast</option><option>Extrapolation</option></select></label>
           <label>Status<select id="hub-state"><option value="">All statuses</option><option value="ready">Ready</option><option value="installable">Available to install</option><option value="needs_weights">Weight file needed</option><option value="preparing">Preparing</option><option value="unavailable">Docker unavailable</option><option value="unknown">Status unknown</option></select></label>
+          <button id="hub-reset" type="button" class="secondary" disabled>Reset filters</button>
         </div>
-        <div class="history-tools"><b id="hub-count" role="status"></b><small>Local catalogue · Remote sync and offline bundle import are unavailable.</small></div>
+        <div class="history-tools"><b id="hub-count" role="status"></b><small>Local catalog · Hub sync unavailable</small></div>
         <dialog id="hub-dialog" aria-labelledby="hub-detail-title"><div class="history-tools"><h2 id="hub-detail-title"></h2><button class="secondary" id="hub-close">Close</button></div><div id="hub-detail"></div></dialog>
         <p class="muted" id="model-hub-help">Ready means local resources are present. Forecast skill and regional suitability require separate validation.</p>
         <div id="model-hub-status" role="status"></div>
+        <p id="catalog-banner" role="status" class="muted"></p>
         <div id="model-catalog" class="model-catalog"></div>
       </section>
       <section id="management" class="settings-page" aria-labelledby="management-title">
@@ -1158,7 +1247,7 @@ body[data-desktop] button:disabled {cursor:not-allowed}
         <div id="preferences" hidden>
           <div class="history-tools">
             <div id="pref-nav" role="group" aria-label="Settings sections">
-              <button value="runtime">Runtime</button><button value="storage">Storage</button><button value="appearance">Appearance</button><button value="updates">Updates</button>
+              <button value="runtime">Runtime</button><button value="storage">Storage</button><button value="appearance">Appearance</button><button value="catalog">Catalog</button><button value="updates">Network &amp; support</button>
             </div>
             <button id="pref-save" class="primary" disabled>Save settings</button>
           </div>
@@ -1176,6 +1265,8 @@ body[data-desktop] button:disabled {cursor:not-allowed}
             <article id="pref-storage" tabindex="-1">
               <h2>Storage &amp; resource locations</h2>
               <div id="pref-paths"></div>
+              <p class="pref-note" role="status" id="disk-status"></p>
+              <div class="pref-buttons"><button class="secondary" id="open-orders">Open pipelines</button><button class="secondary" id="open-artifacts">Open model cache</button><button class="secondary" id="disk-check">Check space</button></div>
               <label class="field">Local weight source<input id="pref-weights" readonly placeholder="No folder configured"></label>
               <div class="pref-buttons"><button id="pref-choose" class="secondary">Choose folder…</button><button id="pref-clear" class="secondary">Clear path</button><button id="pref-runs" class="secondary">Open outputs</button></div>
               <p class="pref-note">The launcher manages storage paths. Clearing the weight source keeps cached files.</p>
@@ -1188,6 +1279,14 @@ body[data-desktop] button:disabled {cursor:not-allowed}
               <label class="field">Theme<select id="pref-theme"><option value="light">Light</option><option value="contrast">Light · high contrast</option></select></label>
               <p class="pref-note">Observation times, forecast issue times and date filters stay in UTC. Map controls are available in Visualization.</p>
               <button id="pref-reset" class="secondary">Restore display defaults</button>
+            </article>
+            <article id="pref-catalog" tabindex="-1">
+              <h2>Local catalog</h2>
+              <p class="pref-note">NiB checks the local Handler when the catalog first opens. Hub sync is not connected.</p>
+              <div id="catalog-info"></div>
+              <p class="pref-note" role="status" id="catalog-status"></p>
+              <div class="pref-buttons"><button class="primary" id="catalog-refresh">Refresh catalog</button><button class="secondary" id="catalog-clear">Clear catalog cache</button></div>
+              <p class="pref-note">Clearing the cache keeps the current session, models, pipelines and forecasts.</p>
             </article>
             <article id="pref-updates" tabindex="-1">
               <h2>Network, updates &amp; support</h2>
@@ -1214,8 +1313,25 @@ body[data-desktop] button:disabled {cursor:not-allowed}
             <div id="source-failure" role="alert"></div>
             <fieldset id="data-settings-fields" disabled><legend class="sr-only">Dataset folders</legend>
               <div id="source-board" hidden>
+                <div id="arco-access" hidden class="feed-card">
+                  <strong>OPERA + DPC · VMI</strong>
+                  <p>Northern Italy · 448 × 448 km · 5 min · 0 dBZ floor</p>
+                  <p class="feed-status" role="status"></p>
+                  <button type="button" class="secondary feed-connect">Connect live data</button>
+                  <details><summary>Access settings</summary><p>Copy the opera-plus-it-vmi Access URL from My datasets. Clear the clipboard after import.</p>
+                  <button class="secondary" id="arco-import" type="button">Import URL from clipboard</button>
+                  <button class="secondary" id="arco-check" type="button">Check access</button>
+                  <p id="arco-result" role="status"></p></details>
+                </div>
+                <div id="dpc-online" hidden class="feed-card">
+                  <strong>Italy DPC · SRI</strong>
+                  <p>Rain rate · 5 min · Italian Civil Protection (CC BY-SA)</p>
+                  <p class="feed-status" role="status"></p>
+                  <button type="button" class="secondary feed-connect">Connect live data</button>
+                  <small>IRENE verification uses the first ensemble member.</small>
+                </div>
                 <div class="history-tools"><div id="source-tabs" role="group" aria-label="Source views"><button value="configured">Configured sources</button><button value="readers">Available readers</button><button value="quality">Data quality</button></div><button id="source-add" class="primary">Add data source</button></div>
-                <dialog id="source-picker"><h2>Add data source</h2><label class="field">Select a reader<select id="source-reader"></select></label><p>Choose a local folder, then save it to enable checks. Each reader has one folder.</p><div class="history-actions"><button class="secondary" id="source-cancel">Cancel</button><button class="primary" id="source-pick">Choose folder…</button></div></dialog>
+                <dialog id="source-picker"><h2>Add data source</h2><label class="field">Select a reader<select id="source-reader"></select></label><p>Choose a reader to set up a live connection or local folder.</p><div class="history-actions"><button class="secondary" id="source-cancel">Cancel</button><button class="primary" id="source-pick">Continue</button></div></dialog>
                 <div class="history-grid">
                   <article id="source-list"><h2 id="source-list-title">Data sources</h2>
                     <div class="source-scroll"><table><thead><tr><th>Source</th><th>Variable</th><th>Cadence</th><th>State</th></tr></thead><tbody id="source-body"></tbody></table></div>
@@ -1223,7 +1339,7 @@ body[data-desktop] button:disabled {cursor:not-allowed}
                     <small>Scan reads local filenames recursively and decodes the latest CREF BIN. Hidden items and symbolic links are skipped.</small>
                     <div class="history-actions"><button id="source-scan" class="secondary">Scan directory</button><button id="source-refresh" class="secondary">Refresh status</button></div>
                   </article>
-                  <article><h2 id="source-editor-title">Reader details</h2><div id="source-editor"></div><div id="source-meta"></div><small id="source-hint"></small></article>
+                  <article><h2 id="source-editor-title">Reader details</h2><details id="source-local"><summary>Local folder</summary><div id="source-editor"></div></details><div id="source-meta"></div><small id="source-hint"></small><div class="history-actions"><button type="button" class="primary" id="source-create">Create pipeline</button><a href="#triggers">Automation</a></div></article>
                 </div>
                 <div class="history-grid history-bottom"><article><h2>Sample preview</h2><div id="source-preview"></div></article><article id="source-quality"><h2>Availability &amp; quality</h2><div id="source-checks" role="status"></div></article></div>
               </div>
@@ -1270,7 +1386,7 @@ body[data-desktop] button:disabled {cursor:not-allowed}
         <p id="phase-review-summary"></p>
         <p class="muted">The Handler checks readiness before inference and freezes these settings in the run record.</p>
         <form method="dialog" class="form-actions">
-          <button class="secondary" value="back" autofocus>Back to workflow</button>
+          <button class="secondary" value="back" autofocus>Back to pipeline</button>
           <button class="primary" value="run">Run forecast</button>
         </form>
       </dialog>
@@ -1298,7 +1414,7 @@ body[data-desktop] button:disabled {cursor:not-allowed}
               </div>
             </div>
             <fieldset id="order-models"><legend>Forecast models</legend><div class="choice-list"></div><p class="field-hint desktop-legacy">Models come from the imported Hub selection. Use Hub to add or remove one.</p>
-              <label id="forecast-compare-control" hidden><input type="checkbox" id="forecast-compare"> Compare models on these same windows</label>
+              <small>Select one or more compatible models.</small>
               <div id="forecast-model-readiness" role="status" hidden></div>
             </fieldset>
             <fieldset id="order-region" hidden><legend>Forecast Domain</legend><div class="parameter-grid">
@@ -1327,7 +1443,7 @@ body[data-desktop] button:disabled {cursor:not-allowed}
               </div>
             </div></fieldset>
             <fieldset id="model-parameters"><legend>Model parameters</legend><div class="parameter-grid" id="order-fixed"></div><p class="field-hint">Fixed by the model contract. Not editable for this order.</p></fieldset>
-            <div class="diagnostics-heading" id="order-diagnostics-heading"><h3>Diagnostics</h3><p class="muted">Optional post-processing. Each diagnostic uses only this order's inference models.</p></div>
+            <div class="diagnostics-heading" id="order-diagnostics-heading"><h3>Diagnostics</h3><p class="muted">Choose outputs for the selected models.</p></div>
             <div id="order-diagnostics"></div>
             <div id="forecast-more-host"></div>
           </fieldset>
@@ -1369,7 +1485,7 @@ body[data-desktop] button:disabled {cursor:not-allowed}
           <h2>Saved triggers</h2><span class="heading-note" id="triggers-note"></span>
           <button class="primary" type="button" id="new-trigger" data-icon="add" disabled>New trigger</button>
         </div>
-        <p id="trigger-no-orders" hidden><a href="#orders/new">Create a saved order</a> to add a trigger.</p>
+        <p id="trigger-no-orders" hidden><a href="#orders/new">Create a pipeline</a> to add a trigger.</p>
         <div id="automation-storage" hidden>
           <div><strong>Forecast storage</strong><code id="automation-path"></code>
           <span class="muted">Each run has its own folder. Keep NiB running to check for new data.</span></div>
@@ -1439,16 +1555,21 @@ body[data-desktop] button:disabled {cursor:not-allowed}
 
       <section class="panel" id="desktop-cycle-workspace" hidden aria-label="Forecast cycles">
         <div id="desktop-cycle-controls">
-          <label for="desktop-cycle-select">Forecast issue time (UTC)</label>
+          <label for="desktop-cycle-select">Issue time (UTC)</label>
           <select id="desktop-cycle-select" disabled></select>
+          <span id="score-state" role="status"></span>
         </div>
         <p class="muted" id="desktop-cycle-status" role="status"></p>
         <div id="desktop-metric-controls" hidden>
-          <button class="primary" id="desktop-calculate-metrics" type="button" disabled>Calculate all metrics</button>
+          <small id="dpc-member-note" hidden>IRENE scores use the first ensemble member (index 0).</small>
+
           <details id="desktop-metric-settings">
             <summary>Calculation settings</summary>
             <form id="desktop-metric-parameters" class="parameter-grid"></form>
+            <p class="muted">Calculation covers all saved issue times in this run.</p>
+            <button class="primary" id="desktop-calculate-metrics" type="button" disabled>Calculate all metrics</button>
           </details>
+          <button class="primary" id="score-export" type="button" disabled>Download CSV</button>
           <p class="muted" id="desktop-metric-status" role="status"></p>
         </div>
       </section>
@@ -1478,18 +1599,18 @@ body[data-desktop] button:disabled {cursor:not-allowed}
         <div class="form-actions paging" aria-label="Run history pages"><button id="runs-prev" class="secondary" type="button" disabled>Previous</button><span id="runs-page" role="status"></span><button id="runs-next" class="secondary" type="button" disabled>Next</button></div>
         <div id="runs-board" hidden>
           <div class="history-tools"><div id="history-tabs" role="group" aria-label="Run status"></div><a class="primary" href="#orders/new">New run</a></div>
-          <details id="history-tools"><summary>Workflow, model and date filters</summary></details>
+          <details id="history-tools"><summary>Filters</summary></details>
           <div id="history-feedback" role="status"></div>
           <div class="history-grid">
             <article id="history-list"><h2>Run history</h2>
-              <div style="overflow:auto"><table><thead><tr><th>ID</th><th>Workflow</th><th>Start (UTC)</th><th>Status</th><th>Elapsed</th></tr></thead><tbody id="history-body"></tbody></table></div>
+              <div style="overflow:auto"><table><thead><tr><th>ID</th><th>Pipeline</th><th>Start (UTC)</th><th>Status</th><th>Elapsed</th></tr></thead><tbody id="history-body"></tbody></table></div>
               <p id="history-none" hidden>No matching runs. Change filters or start a new run.</p>
             </article>
             <article><h2>Execution details</h2><div id="history-info"></div></article>
           </div>
           <div class="history-grid history-bottom">
             <article><h2>Run summary</h2><div id="history-summary"></div></article>
-            <article><h2>Logs &amp; outputs</h2><div id="history-products"></div><pre id="history-tail"></pre></article>
+            <article><h2>Outputs</h2><div id="history-products"></div><details><summary>Log preview</summary><pre id="history-tail"></pre></details></article>
           </div>
         </div>
         <section id="run-inspector" aria-labelledby="run-title" hidden>
@@ -1505,7 +1626,7 @@ body[data-desktop] button:disabled {cursor:not-allowed}
               <button class="secondary" type="button" data-result-view="comparison" aria-pressed="false">Forecast Comparison</button>
               <button class="secondary" type="button" data-result-view="metrics" aria-pressed="false">Verification</button>
               <button class="secondary" type="button" data-result-view="logs" aria-pressed="false">Logs</button>
-              <a id="desktop-result-external" class="secondary" target="_blank" rel="noopener" hidden>Open in separate window</a>
+              <a id="desktop-result-external" class="secondary" target="_blank" rel="noopener" hidden>Open in new window</a>
             </div>
             <p class="muted" id="desktop-result-status" role="status"></p>
             <div id="desktop-comparison" hidden>
@@ -1600,6 +1721,8 @@ function note(id, text) {
   node.hidden = !text;
 }
 
+const pipelines = pipelineStore(api);
+const executions = executionQueue(api);
 let ordersCache = [];
 let dockerReady = null;
 let painted = { orders: false, runs: false };
@@ -1686,7 +1809,7 @@ async function loadOrders() {
   const errorBox = document.getElementById("orders-error");
   const loading = document.getElementById("orders-loading");
   try {
-    const page = await api("/v1/orders");
+    const page = await pipelines.list();
     ordersCache = page.orders || [];
     errorBox.replaceChildren();
   } catch (cause) {
@@ -1714,7 +1837,7 @@ function paintOrders() {
   const count = document.getElementById("nav-order-count");
   count.textContent = String(savedOrders.length);
   count.hidden = savedOrders.length === 0;
-  note("orders-note", savedOrders.length + (desktopMode ? (savedOrders.length === 1 ? " saved workflow" : " saved workflows") : (savedOrders.length === 1 ? " saved order" : " saved orders")));
+  note("orders-note", savedOrders.length + (desktopMode ? (savedOrders.length === 1 ? " saved pipeline" : " saved pipelines") : (savedOrders.length === 1 ? " saved order" : " saved orders")));
   const rows = [];
   for (const order of savedOrders) {
     const card = el("article");
@@ -1744,9 +1867,16 @@ function paintOrders() {
     main.append(meta);
     if (order.error) { const message = el("p", order.error); message.className = "order-error-copy"; main.append(message); }
     const actions = el("div"); actions.className = "order-actions";
-    const open = el("button", desktopMode ? "Open workflow" : "Settings"); open.className = "secondary table-button"; open.type = "button";
+    const open = el("button", desktopMode ? "Open pipeline" : "Settings"); open.className = "secondary table-button"; open.type = "button";
     open.addEventListener("click", () => openOrder(order));
     actions.append(open);
+    if (desktopMode && order.source === "saved" && !order.read_only && !order.error) {
+      const copy = el("button","Duplicate");
+      copy.type = "button";
+      copy.className = "secondary table-button";
+      copy.onclick = () => openOrder(order,true);
+      actions.append(copy);
+    }
     if (!desktopMode && !order.read_only && !order.error) {
       const remove = el("button", "Delete"); remove.className = "secondary table-button delete-order"; remove.type = "button";
       remove.addEventListener("click", () => deleteOrder(order, remove));
@@ -1760,7 +1890,7 @@ function paintOrders() {
     rows.push(card);
   }
   paint("orders-body", "orders-wrap", "orders-empty", rows, emptyOrdersBlock());
-  if (desktopMode) updateWorkflowIdentity();
+  if (desktopMode) { updateWorkflowIdentity(); filterPipelines(); }
 }
 
 function noteBlock(message) {
@@ -2052,7 +2182,7 @@ async function deleteOrder(order, button) {
   const previous = button.textContent;
   button.textContent = "Deleting…";
   try {
-    await api("/v1/orders/" + encodeURIComponent(id), { method: "DELETE" });
+    await pipelines.remove(id);
     if (selectedOrder && (selectedOrder.package_id === id || selectedOrder.order_id === id)) {
       selectedOrder = null;
       editorDirty = false;
@@ -2181,7 +2311,7 @@ function storedDiagnostics(id) {
 let diagnosticsBusy = false;
 
 function discardDraft() {
-  return !editorBusy && (!editorDirty || window.confirm("Discard unsaved order changes?"));
+  return !editorBusy && (!editorDirty || window.confirm(desktopMode ? "Discard unsaved pipeline changes?" : "Discard unsaved order changes?"));
 }
 function syncEditorActions() {
   const saved = selectedOrder && !selectedOrder.read_only && selectedOrder.source === "saved";
@@ -2205,7 +2335,13 @@ function markOrderDirty() {
 }
 async function loadOrderOptions() {
   try {
-    const options = await api(desktopMode ? "/v1/order-options?catalog=1" : "/v1/order-options");
+    if (desktopMode) {
+      $("catalog-refresh").disabled = $("catalog-clear").disabled = true;
+      $("catalog-status").textContent = "Checking the local Handler…";
+      desktopCatalog = await refreshCatalog(api, () => localStorage);
+      paintCatalogInfo();
+    }
+    const options = desktopMode ? desktopCatalog.options : await api("/v1/order-options");
     if (!options.data?.length) throw new Error("No supported data sources are configured");
     orderOptions = options;
     $("order-data").replaceChildren(...orderOptions.data.map(data => {
@@ -2215,15 +2351,23 @@ async function loadOrderOptions() {
     syncEditorActions();
     if (desktopMode) {
       paintDesktopModelFilter(options.data);
-      const total = options.data.reduce((sum, data) => sum + data.models.length, 0);
+      $("options-error").replaceChildren();
+      $("model-hub-status").textContent = "";
+      $("model-catalog").replaceChildren();
+      if (currentPage === "models") renderModelCatalog();
+      if ($("phase-workflows").dataset.library === "templates") workflowLibrary("templates");
+      const total = desktopCatalog.models.size;
       $("desktop-model-count").textContent = total + " in catalog";
     }
   } catch (cause) {
     if (desktopMode) {
+      $("catalog-status").textContent = $("catalog-banner").textContent = cause.message;
       $("desktop-model-count").textContent = "Unavailable";
       $("model-hub-status").textContent = "Could not load the local model catalog: " + cause.message;
     }
     $("options-error").replaceChildren(noteBlock("Order options could not load: " + cause.message + ". Reload the page to retry."));
+  } finally {
+    if (desktopMode) $("catalog-refresh").disabled = $("catalog-clear").disabled = false;
   }
 }
 let sampleWindows = [], sampleDays = [], sampleWindowsGeneration = 0;
@@ -2303,6 +2447,10 @@ async function loadSampleDay(dataId, eventId, selected) {
         ? "A runnable local window was selected. Review the region and check readiness before running."
         : "No runnable window on this date. Choose another event or observation folder.";
     }
+    if (desktopMode && !selected.size) {
+      const latest=sampleWindows.filter(w=>w.ready).sort((a,b)=>b.context_start_time.localeCompare(a.context_start_time))[0];
+      if(latest) selected.add(latest.context_start_time);
+    }
     paintWindowsForEvent(eventId, selected);
     if (desktopMode) syncDesktopForecastSummary();
   } catch (cause) {
@@ -2313,7 +2461,11 @@ async function loadSampleDay(dataId, eventId, selected) {
     const fallback = [...selected];
     if (fallback.length) {
       sampleWindows = fallback.map(time => ({ event_id: eventId, context_start_time: time, ready: true }));
-      paintWindowsForEvent(eventId, selected);
+      if (desktopMode && !selected.size) {
+      const latest=sampleWindows.filter(w=>w.ready).sort((a,b)=>b.context_start_time.localeCompare(a.context_start_time))[0];
+      if(latest) selected.add(latest.context_start_time);
+    }
+    paintWindowsForEvent(eventId, selected);
     } else {
       const empty = el("p", "No sample windows loaded."); empty.className = "window-empty"; holder.replaceChildren(empty);
     }
@@ -2467,7 +2619,7 @@ function tokenField({ id, title, values: initial, min, max, integers, hint }) {
 function diagnosticFields(holderId, prefix, models, config, data) {
   const holder = $(holderId); holder.replaceChildren();
   const purpose = {
-    verification: "Scores this order's forecasts against the observed fields.",
+    verification: "Compare forecasts with matching observations.",
     visualization: "Renders the same forecast fields for inspection and playback."
   };
   for (const kind of ["verification", "visualization"]) {
@@ -2648,8 +2800,8 @@ function showOrder(detail, draft, { lockDraftData = true, demo = false } = {}) {
     else $("order-editor").showModal();
   }
   if (desktopMode) {
-    $("editor-title").textContent = detail ? order.order_id : demo ? "Demo workflow" : draft?.order_id ? "Imported workflow" : "New workflow";
-    $("save-defaults").textContent = detail ? "Save changes" : "Save workflow";
+    $("editor-title").textContent = detail ? order.order_id : demo ? "Demo pipeline" : draft?.order_id ? "Imported pipeline" : "New pipeline";
+    $("save-defaults").textContent = detail ? "Save changes" : "Save pipeline";
   } else $("editor-title").textContent = detail ? "Order settings · " + order.order_id : draft?.order_id ? "Imported draft · " + order.order_id : "Create an order";
   const revision = detail?.revision || "";
   $("editor-revision").textContent = revision ? "Revision " + revision.slice(0, 12) + "…" : "Not saved";
@@ -2659,7 +2811,7 @@ function showOrder(detail, draft, { lockDraftData = true, demo = false } = {}) {
   $("order-data").value = order.data_id;
   const lockedData = Boolean(detail || (draft && lockDraftData));
   $("order-data").disabled = lockedData;
-  $("data-hint").textContent = demo ? "Dataset used by this demo." : lockedData ? "Fixed by the saved or imported order." : "Choose the dataset for this order.";
+  $("data-hint").textContent = demo ? "Dataset used by this demo." : lockedData ? "Fixed for this saved or imported pipeline." : "Choose a configured data source.";
   $("order-event").replaceChildren();
   $("order-starts").replaceChildren();
   populateDataFields(order);
@@ -2667,7 +2819,7 @@ function showOrder(detail, draft, { lockDraftData = true, demo = false } = {}) {
   $("editor-status").textContent = desktopMode ? "" : detail ? "Saved settings. Existing runs keep their frozen configuration." : "Choose inputs and save this order before starting a run.";
   syncEditorActions();
 }
-async function openOrder(summary) {
+async function openOrder(summary, duplicate = false) {
   if (!discardDraft()) return;
   const generation = ++editorGeneration;
   if (!desktopMode) await filterRuns(summary.order_id || summary.package_id, summary.read_only || summary.source !== "saved");
@@ -2679,9 +2831,20 @@ async function openOrder(summary) {
   }
   try {
     if (!orderOptions) throw new Error("Order options are unavailable. Reload the page to retry.");
-    const detail = await api("/v1/orders/" + encodeURIComponent(summary.order_id || summary.package_id));
+    const detail = await pipelines.get(summary.order_id || summary.package_id);
     if (generation !== editorGeneration) return;
-    showOrder(detail); $("order-event").focus({ preventScroll: true });
+    if (duplicate) {
+      const draft = copyPipeline(detail.order, new Set(ordersCache.map(o=>o.order_id || o.package_id)));
+      showOrder(null,draft,{lockDraftData:false});
+      editorDirty = true;
+      $("editor-title").textContent = "Copy of " + detail.order.order_id;
+      $("editor-status").textContent = "Unsaved copy. Check observation times and save with a new ID.";
+      updateWorkflowIdentity();
+      $("order-id").focus();
+      $("order-id").select();
+    } else {
+      showOrder(detail); $("order-event").focus({ preventScroll: true });
+    }
   } catch (cause) { showActionError("Could not load order: " + cause.message); }
 }
 function readOrder(forWorkflow = false) {
@@ -2705,7 +2868,7 @@ function readOrder(forWorkflow = false) {
   if (starts.length > orderOptions.max_batch_samples) throw new Error("Too many sample windows; maximum " + orderOptions.max_batch_samples + ".");
   if (!forWorkflow && desktopMode && $("defaults-verification")?.checked &&
       sampleWindows.some(row => starts.includes(row.context_start_time) && windowForecastOnly(row, models))) {
-    throw new Error("For automatic verification later, save this workflow and use Automation. For a manual run, choose a complete window or remove Verification.");
+    throw new Error("For automatic verification later, save this pipeline and use Automation. For a manual run, choose a complete window or remove Verification.");
   }
   const event = $("order-event").value;
   if (!event) throw new Error("Choose an event with available windows.");
@@ -2737,15 +2900,12 @@ async function submitOrder(validateOnly) {
     const order = readOrder(true); if (!order) return;
     editorBusy = true; editorGeneration++; syncEditorActions();
     button.disabled = true; button.classList.add("is-busy"); button.textContent = validateOnly ? "Validating…" : "Saving…";
-    const body = { order };
-    if (selectedOrder) body.revision = selectedOrder.revision;
-    const path = validateOnly ? "/v1/orders/validate" : selectedOrder ? "/v1/orders/" + encodeURIComponent(selectedOrder.order_id) : "/v1/orders";
-    const detail = await api(path, jsonRequest(validateOnly || !selectedOrder ? "POST" : "PATCH", body));
+    const detail = await pipelines.save(order, selectedOrder, validateOnly);
     if (validateOnly) $("editor-status").replaceChildren(validationCard(order));
     else {
       showOrder(detail);
       await loadOrders();
-      if (desktopMode) $("editor-status").textContent = "Workflow saved.";
+      if (desktopMode) $("editor-status").textContent = "Pipeline saved.";
       else await filterRuns(detail.order_id);
     }
   } catch (cause) {
@@ -2870,7 +3030,7 @@ let triggersCache = [];
 let editingTriggerId = "", triggerSaving = false;
 function openTriggerForm(packageId, trigger = null) {
   if (triggerSaving) return;
-  if (desktopMode) $("automation-workflow-label").textContent = "Saved workflow";
+  if (desktopMode) $("automation-workflow-label").textContent = "Saved pipeline";
   editingTriggerId = trigger?.id || "";
   if (!$("trigger-dialog").open) $("trigger-dialog").showModal(); $("trigger-form").reset(); $("trigger-options").open = !!trigger; paintTriggerOrderOptions();
   if (packageId) $("trigger-package").value = packageId;
@@ -2904,7 +3064,7 @@ function triggerWhenLabel(trigger) {
 function triggerWindowLabel(trigger) {
   const windows = trigger.window_mode === "all" ? "All new windows" : "Newest only";
   if (trigger.kind === "schedule") {
-    return trigger.start_source === "order" ? "Order's own time" : windows + " · newest data";
+    return trigger.start_source === "order" ? "Saved start time" : windows + " · newest data";
   }
   return windows;
 }
@@ -2967,7 +3127,7 @@ function triggerRow(trigger) {
   fire.type = "button";
   const executable = ordersCache.some(order => order.package_id === trigger.package_id && order.source === "saved" && !order.read_only && !order.error);
   fire.disabled = !executable;
-  if (!executable) { fire.title = "Legacy or unavailable order: cannot execute"; identity.append(el("p", "Legacy or unavailable order · execution disabled")); }
+  if (!executable) { fire.title = "Legacy or unavailable pipeline: cannot execute"; identity.append(el("p", "Legacy or unavailable pipeline · execution disabled")); }
   fire.addEventListener("click", () => fireTrigger(trigger.id, fire));
   const toggle = el("button", trigger.enabled ? "Pause" : "Resume");
   toggle.className = "secondary table-button";
@@ -3005,7 +3165,7 @@ function emptyTriggersBlock() {
   mark.className = "trigger-empty-icon";
   mark.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/></svg>';
   const title = el("span", "No triggers yet.");
-  const copy = el("p", "Create a trigger to run a saved order when new data arrives or on a schedule.");
+  const copy = el("p", "Create a trigger to run a saved pipeline when new data arrives or on a schedule.");
   copy.className = "muted";
   title.className = "empty-title";
   block.append(mark, title, copy);
@@ -3040,12 +3200,14 @@ async function loadTriggers() {
 }
 function radarActivity(trigger) {
   const radar = trigger.radar || {};
+  const source = ordersCache.find(order => order.package_id === trigger.package_id)?.data_id || trigger.last_data_id;
+  const scans = source === arcoID ? "three" : "six";
   const row = el("tr"), cell = el("td"), block = el("div");
   cell.colSpan = 5;
   block.className = "radar-status";
   const folder = el("div");
-  folder.append(el("strong", "Watching folder · includes subfolders"), el("code", radar.folder || "No folder selected"));
-  const change = el("a", "Data Sources");
+  folder.append(el("strong", source === arcoID ? "Watching folder" : "Watching folder · includes subfolders"), el("code", radar.folder || "No folder selected"));
+  const change = el("a", "Data Resources");
   change.href = "#data";
   folder.append(change);
   const field = (title, value) => {
@@ -3074,11 +3236,11 @@ function radarActivity(trigger) {
   else if (!trigger.last_poll_at) reason = "Waiting for the first folder check.";
   else if (trigger.last_outcome === "started") reason = "Forecast submitted.";
   else if (radar.incomplete && (!radar.latest || radar.incomplete > radar.latest)) reason = "The file for " + utc(radar.incomplete) + " is incomplete. Waiting for the write to finish.";
-  else if (!radar.latest) reason = "No complete CREF scans found. Waiting for radar files.";
-  else if (radar.missing?.length) reason = "Waiting for a continuous six-scan window. Missing " + radar.missing.map(utc).join(", ") + ".";
+  else if (!radar.latest) reason = "No complete radar scans found. Waiting for radar files.";
+  else if (radar.missing?.length) reason = "Waiting for a continuous " + scans + "-scan window. Missing " + radar.missing.map(utc).join(", ") + ".";
   else if (trigger.last_init && trigger.last_init > radar.latest) reason = "The latest scan is older than the last triggered forecast. Waiting for data after " + utc(trigger.last_init) + ".";
   else if (trigger.last_outcome === "skipped") reason = "No newer complete window. Copies of the same observation time do not start another forecast.";
-  else reason = "Waiting for six consecutive radar scans.";
+  else reason = "Waiting for " + scans + " consecutive radar scans.";
   if (radar.duplicate) reason += " Duplicate scan detected at " + utc(radar.duplicate) + ".";
   if (trigger.run_status === "failed") reason += " Open the last run to inspect the failure. The same window is not retried automatically.";
   if (trigger.run_status) reason += " Last run: " + trigger.run_status + ".";
@@ -3098,10 +3260,10 @@ function paintTriggerRows() {
   let previous = null;
   for (const trigger of [...triggersCache].sort((a, b) => a.package_id.localeCompare(b.package_id))) {
     if (trigger.package_id !== previous) {
-      const row = el("tr"), heading = el("th", (desktopMode ? "Workflow: " : "Order: ") + trigger.package_id);
+      const row = el("tr"), heading = el("th", (desktopMode ? "Pipeline: " : "Order: ") + trigger.package_id);
       heading.colSpan = 5; row.append(heading); rows.push(row); previous = trigger.package_id;
     }
-    if (desktopMode && (trigger.radar?.folder || (trigger.start_source !== "order" && ordersCache.some(order => order.package_id === trigger.package_id && order.data_id === "cma_radar")))) rows.push(radarActivity(trigger));
+    if (desktopMode && (trigger.radar?.folder || (trigger.start_source !== "order" && ordersCache.some(order => order.package_id === trigger.package_id && ["cma_radar",arcoID,dpcID].includes(order.data_id))))) rows.push(radarActivity(trigger));
     rows.push(triggerRow(trigger));
   }
   paint("triggers-body", "triggers-wrap", "triggers-empty", rows, emptyTriggersBlock());
@@ -3118,7 +3280,7 @@ function paintTriggerOrderOptions() {
     return option;
   });
   if (options.length === 0) {
-    const option = el("option", "No saved order on this machine");
+    const option = el("option", "No saved pipeline on this machine");
     option.value = "";
     options.push(option);
   }
@@ -3138,10 +3300,10 @@ function syncTriggerForm() {
   const scope = $("trigger-window").value === "all"
     ? "Process new windows from the latest event in batches."
     : "Use the newest complete window. Older windows are skipped.";
-  const radar = order?.data_id === "cma_radar" ? (order.metrics
+  const radar = order?.data_id === arcoID ? "OPERA uses three five-minute scans. New-data triggers refresh the managed cache. Verification waits for 20 future scans." : order?.data_id === "dpc_sri_geotiff" ? "DPC uses six consecutive five-minute scans. Verification needs 12 future scans. The managed cache refreshes automatically for new-data triggers." : order?.data_id === "cma_radar" ? (order.metrics
     ? "Six consecutive scans start the forecast. Verification runs automatically when 20 matching observations arrive. Keep this trigger enabled and the input files available."
     : "CMA Radar needs 6 consecutive scans at 6-minute intervals.") : "";
-  help.textContent = orderTime ? "Repeat the saved workflow times, even if newer data arrives." :
+  help.textContent = orderTime ? "Repeat the saved pipeline times, even if newer data arrives." :
     [scope, radar, "The first check includes existing data."].filter(Boolean).join(" ");
   for (const [key, visible] of Object.entries({poll: !scheduled, source: scheduled, interval: scheduled && !daily, daily, window: !orderTime})) {
     const input = $("trigger-" + key);
@@ -3160,7 +3322,7 @@ async function addTrigger() {
   const packageId = $("trigger-package").value;
   showTriggerError("");
   if (!packageId) {
-    showTriggerError("Choose a saved order first.");
+    showTriggerError("Choose a saved pipeline first.");
     return;
   }
   const mode = $("trigger-form").elements.condition.value, kind = mode === "new_data" ? "new_data" : "schedule";
@@ -3200,7 +3362,7 @@ async function fireTrigger(id, button) {
     const result = await api("/v1/triggers/" + encodeURIComponent(id) + "/fire", { method: "POST" });
     if (result.last_outcome === "failed") showTriggerError("Run now failed: " + (result.last_error || "see the run log"));
     else if (["started", "skipped", "waiting"].includes(result.last_outcome)) {
-      $("trigger-action-error").textContent = result.last_outcome === "started" ? "Forecast submitted. View progress in Runs." : TRIGGER_CHECK_LABELS[result.last_outcome];
+      $("trigger-action-error").textContent = result.last_outcome === "started" ? "Forecast submitted. View progress in run history." : TRIGGER_CHECK_LABELS[result.last_outcome];
     }
     else if (result.last_outcome === "busy") showTriggerError("Its previous run is still active; try again when it finishes.");
   } catch (cause) {
@@ -3225,7 +3387,7 @@ async function patchTrigger(id, patch, button) {
 }
 
 async function deleteTrigger(id, button) {
-  if (!window.confirm("Delete trigger " + id + "? Pending automatic checks will stop. The saved order and its runs will be kept.")) return;
+  if (!window.confirm("Delete trigger " + id + "? Pending automatic checks will stop. The saved pipeline and its runs will be kept.")) return;
   showTriggerError("");
   button.disabled = true;
   try {
@@ -3454,7 +3616,7 @@ function datasetRow({id, title}, savedRoot, folderState) {
   row.elements.browse.hidden = !window.nibDesktop?.chooseFolder;
   row.querySelector("legend").textContent = title || id;
   root.value = savedRoot;
-  const dpc = id === "dpc_sri_geotiff";
+  const dpc = id === "dpc_sri_geotiff" || id === arcoID;
   if (desktopMode) { row.elements.inspect.textContent = "Test reader"; row.elements.inspect.className = "primary"; }
   if (dpc) {
     row.elements.inspect.textContent = "Check forecast windows";
@@ -3485,7 +3647,7 @@ function datasetRow({id, title}, savedRoot, folderState) {
         setFeedback(status, "Reading a sample…", "pending");
         if (dpc) {
           const result = await api("/v1/datasets/" + encodeURIComponent(id) + "/samples?limit=1");
-          setFeedback(status, result.total ? result.total + (result.total === 1 ? " forecast window available." : " forecast windows available.") : "Six consecutive five-minute DPC scans are needed.", result.total ? "ok" : "neutral");
+          setFeedback(status, result.total ? result.total + (result.total === 1 ? " forecast window available." : " forecast windows available.") : (id===arcoID?"Three consecutive OPERA scans are needed.":"Six consecutive five-minute DPC scans are needed."), result.total ? "ok" : "neutral");
         } else {
           const result = await api("/v1/datasets/" + encodeURIComponent(id) + "/inspect", {method: "POST"});
           renderInspection(output, result);
@@ -3584,11 +3746,11 @@ async function repeatInference(source) {
     feedback.textContent = "New inference submitted. Backend readiness checks run automatically.";
     await loadRuns();
     if (result.id || result.job?.id) location.hash = (desktopMode ? "#history/run/" : "#orders/run/") + encodeURIComponent(result.id || result.job.id);
-  } catch (cause) { feedback.textContent = "Repeat failed: " + cause.message + " Inspect Runs before retrying: a lost response may still have created a run."; }
+  } catch (cause) { feedback.textContent = "Repeat failed: " + cause.message + " Inspect Execution before retrying: a lost response may still have created a run."; }
   finally { repeatBusy = false; if (selectedRunId) await loadRunDetail(selectedRunId); }
 }
 const desktopMode = typeof window.nibDesktop?.chooseFolder === "function";
-const desktopTitles = {dashboard: "Overview", orders: "Workflows", history: "Runs", visualization: "Visualization", verification: "Verification", data: "Data Sources", models: "Model Hub", triggers: "Automation"};
+const desktopTitles = {dashboard: "Home", orders: "Pipelines", history: "Execution", visualization: "Visualization", verification: "Verification", data: "Data Resources", models: "Models", tools: "Tools", triggers: "Execution"};
 const runPages = ["orders", "history", "visualization", "verification"];
 const isRunPage = page => runPages.includes(page);
 let modelDraft = null;
@@ -3596,9 +3758,15 @@ if (desktopMode) {
   document.body.dataset.desktop = "";
   $("browser-nav").hidden = $("browser-overview").hidden = $("browser-quick").hidden = true;
   $("desktop-nav").hidden = $("desktop-overview").hidden = $("desktop-quick").hidden = false;
-  document.querySelector(".brand-copy span").textContent = "Desktop";
+  document.querySelector(".brand-copy strong").textContent = "NiB App";
+  document.querySelector(".brand-copy span").textContent = "Nowcast-in-a-Box";
+  document.querySelector(".brand-mark").src = "/console/art/brand.png";
   $("desktop-compute").textContent = "Model dependent";
-  $("desktop-overview").querySelector(".phase-actions").after($("dashboard-activity"));
+  $("desktop-overview").querySelector(".home-start").after($("dashboard-activity"));
+  $("desktop-overview").querySelector(".home-start").after($("first-run"));
+  $("first-run").querySelector("p").textContent = "Connect observations and choose a pipeline to run your first forecast.";
+  $("first-run").querySelector("a").textContent = "Data Resources";
+  $("first-run").querySelector("a:last-child").textContent = "Pipelines";
   initSourceBoard();
   initDesktopWorkflow();
 }
@@ -3641,7 +3809,7 @@ async function refresh() {
         if (desktopMode) tasks.push(loadDesktopOverviewResources());
       }
       if (["settings", "data"].includes(page) && !settingsCache) tasks.push(loadSettings());
-      if ((isRunPage(page) || page === "models" || (desktopMode && page === "dashboard")) && !orderOptions) tasks.push(loadOrderOptions());
+      if ((isRunPage(page) || page === "models" || (desktopMode && ["dashboard","settings"].includes(page))) && !orderOptions) tasks.push(loadOrderOptions());
       if (isRunPage(page)) {
         if (desktopMode && isDesktopCyclePage(page)) {
           tasks.push(loadDesktopCycles(page));
@@ -3670,7 +3838,7 @@ async function refresh() {
         const id = target.slice("#orders/edit/".length);
         const order = ordersCache?.find(item => (item.order_id || item.package_id) === id && item.source === "saved");
         if (order) await openOrder(order);
-        else showActionError("That workflow is unavailable.");
+        else showActionError("That pipeline is unavailable.");
       } else if (target === "#orders/demo" && desktopMode) {
         history.replaceState(null, "", "#orders");
         startDesktopDemo();
@@ -3703,6 +3871,7 @@ function route() {
   }
   if (desktopMode && nextPage !== "dashboard") clearOverviewMap();
   currentPage = nextPage;
+
   if (location.hash !== "#orders/new") modelDraft = null;
   const help = $("run-workspace-help");
   const guidance = {
@@ -3710,7 +3879,7 @@ function route() {
     visualization: "Open a saved forecast visualization to compare it with other products or matching observations.",
     verification: "Open verification generated by a run. Independent verification batches are unavailable in this release."
   };
-  help.hidden = !guidance[nextPage];
+  help.hidden = !guidance[nextPage] || (desktopMode && nextPage === "history");
   help.textContent = guidance[nextPage] || "";
   $("runs-heading").textContent = guidance[nextPage] ? "Select a run" : "Recent runs";
   landing = location.hash.includes("/") && !(desktopMode && isDesktopCyclePage(nextPage)) ? location.hash : "";
@@ -3721,8 +3890,9 @@ function route() {
     clearDesktopResult();
     delete document.body.dataset.runDetail;
   }
-  document.body.dataset.page = currentPage; $("page-title").textContent = names[currentPage]; document.title = names[currentPage] + (desktopMode ? " | NiB Desktop" : " | NiB local console");
-  for (const link of document.querySelectorAll("nav a")) { const active = link.hash.split("/")[0] === "#" + currentPage; link.classList.toggle("nav-item--active", active); if (active) link.setAttribute("aria-current","page"); else link.removeAttribute("aria-current"); }
+  document.body.dataset.page = currentPage; $("page-title").textContent = names[currentPage]; document.title = names[currentPage] + (desktopMode ? " | NiB App" : " | NiB local console");
+  const navPage = desktopMode && currentPage === "triggers" ? "history" : currentPage;
+  for (const link of document.querySelectorAll("nav a")) { const active = link.hash.split("/")[0] === "#" + navPage; link.classList.toggle("nav-item--active", active); if (active) link.setAttribute("aria-current","page"); else link.removeAttribute("aria-current"); }
   if (desktopMode) {
     routeDesktopWorkspace();
     sourceRoute();
@@ -3805,7 +3975,8 @@ $("reload-settings").addEventListener("click", loadSettings);
 $("image-settings-form").addEventListener("input", () => { imageSettingsDirty = true; previewImagePriority(); invalidatePreflight(); $("image-settings-status").textContent = "Unsaved image settings."; });
 $("image-settings-form").addEventListener("submit", event => { event.preventDefault(); saveImageSettings(); });
 $("repeat-inference").addEventListener("click", repeatInference);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+const detachedComparison = !desktopMode && location.hash.match(/^#visualization\/compare\/run\/([a-zA-Z0-9_-]+)\?/);
+if (!detachedComparison) document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
 window.addEventListener("hashchange", route);
 document.querySelector(".skip-link").onclick = event => { event.preventDefault(); $("main").focus(); };
 function decorateButtons(root) {
@@ -3815,7 +3986,16 @@ function decorateButtons(root) {
     svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("aria-hidden", "true"); svg.setAttribute("class", "action-icon"); path.setAttribute("d", icons[button.dataset.icon]); svg.append(path); button.prepend(svg);
   }
 }
-decorateButtons(document); route();
+if (detachedComparison) {
+  document.title = "Forecast Comparison | NiB App";
+  currentPage = "comparison";
+  desktopCycle = {sample_id: new URLSearchParams(location.hash.split("?")[1]).get("sample")};
+  document.body.replaceChildren($("desktop-comparison"));
+  void openDesktopComparison(detachedComparison[1]);
+} else {
+  decorateButtons(document);
+  route();
+}
 setInterval(() => { if (!document.hidden && isRunPage(currentPage) && selectedRunId && runInFlight) void loadRunDetail(selectedRunId); }, 3000);
 setInterval(() => { if (!document.hidden && (currentPage === "dashboard" || lifecycle === "restarting" || (isRunPage(currentPage) && selectedRunId && !runInFlight))) refresh(); }, 15000);
 </script>

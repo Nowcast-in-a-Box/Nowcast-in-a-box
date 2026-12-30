@@ -73,6 +73,9 @@ func (s *Server) handleOrderOptions(w http.ResponseWriter, r *http.Request) {
 			item["region"] = map[string]any{"center_lon": 118, "center_lat": 32, "lon_min": 76, "lon_max": 132, "lat_min": 15, "lat_max": 51}
 		}
 		item["fixed"] = map[string]any{"context_frames": 6, "target_frames": 20, "cadence_minutes": cadence, "width": 128, "height": 128}
+		if id == arcoData {
+			item["fixed"] = map[string]any{"context_frames": 3, "target_frames": 20, "cadence_minutes": 5, "width": 448, "height": 448}
+		}
 		if id == ireneData {
 			item["fixed"] = map[string]any{"context_frames": 6, "target_frames": 12, "cadence_minutes": 5, "width": 256, "height": 256}
 		}

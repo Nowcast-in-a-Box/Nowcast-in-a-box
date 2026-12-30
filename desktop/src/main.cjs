@@ -140,10 +140,33 @@ async function launch() {
 if (singleInstance) app.whenReady().then(() => {
   session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false));
   session.defaultSession.setPermissionCheckHandler(() => false);
+  if (!app.isPackaged && app.dock) app.dock.setIcon(path.join(__dirname, '../assets/nib.png'));
+  ipcMain.handle('nib:arco', async (event, action) => {
+    if (!mainWindow || event.sender !== mainWindow.webContents || event.senderFrame !== mainWindow.webContents.mainFrame ||
+        !isAllowedAppURL(event.senderFrame.url, appPorts)) throw new Error('Local console only');
+    if (action === 'import') {
+      const {response} = await dialog.showMessageBox(mainWindow, {message:'Read the ArcoDataHub Access URL from the clipboard?', detail:'NiB will check access with api.arcodatahub.com and replace ~/.nib/arcodatahub.json only after successful verification. This file contains the key in plain text with owner-only permissions.', buttons:['Cancel','Verify and save'],cancelId:0,defaultId:0});
+      if (response !== 1) return 'Import canceled.';
+      return require('./arco.cjs').check(app.getPath('home'), require('electron').clipboard.readText().trim());
+    }
+    return require('./arco.cjs').check(app.getPath('home'));
+  });
   ipcMain.handle('nib:open-runs', async event => {
     if (!mainWindow || event.sender !== mainWindow.webContents || event.senderFrame !== mainWindow.webContents.mainFrame ||
         !isAllowedAppURL(event.senderFrame.url, appPorts)) throw new Error('Only the local NiB console can open runs.');
     const error = await shell.openPath(path.join(app.getPath('userData'), 'runs'));
+    if (error) throw new Error(error);
+  });
+  ipcMain.handle('nib:storage', async (event, action) => {
+    if (!mainWindow || event.sender !== mainWindow.webContents || event.senderFrame !== mainWindow.webContents.mainFrame ||
+        !isAllowedAppURL(event.senderFrame.url, appPorts)) throw new Error('Local console only');
+    const root = app.getPath('userData');
+    if (action === 'space') {
+      const stats = await fs.promises.statfs(root);
+      return { free: stats.bavail * stats.bsize, total: stats.blocks * stats.bsize };
+    }
+    if (!['orders', 'artifacts'].includes(action)) throw new Error('Unknown storage location');
+    const error = await shell.openPath(path.join(root, action));
     if (error) throw new Error(error);
   });
   ipcMain.handle('nib:host-gpu', async event => {

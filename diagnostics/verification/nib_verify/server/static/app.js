@@ -291,7 +291,7 @@ function mapPanel(source, generation) {
   const mapHost = h("div", { class: "viz-map" });
   let dispose = () => {};
   visualizationDisposers.push(() => dispose());
-  import("/map-viewer/visualization.js").then(({ mountVisualization }) => {
+  import(desktopView === "visualization" ? "/console/map-module.js" : "/map-viewer/visualization.js").then(({ mountVisualization }) => {
     if (generation !== visualizationGeneration || !mapHost.isConnected) return;
     dispose = mountVisualization(mapHost, new URL(source.viewer_url, location.href).href);
   }).catch(error => {
@@ -1203,6 +1203,11 @@ async function loadConfigsIntoSelect() {
 
 async function onConfigPicked() {
   const serial = ++selectionGeneration;
+  if (desktopMetrics) {
+    ++queryGeneration;
+    enableExport(null);
+    showMetricNotice("Loading scores…");
+  }
   const groupId = $("#q-config").value;
   if (!groupId) return runQuery();
   let cfg = state.selected && state.selected.group_id === groupId ? state.selected : null;
@@ -1211,7 +1216,8 @@ async function onConfigPicked() {
       cfg = await api(`/api/configs/${encodeURIComponent(groupId)}`);
     } catch (error) {
       if (serial !== selectionGeneration) return true;
-      mount($("#query-result"), notice("bad", error.message));
+      if (desktopMetrics) showMetricNotice(error.message);
+      else mount($("#query-result"), notice("bad", error.message));
       throw error;
     }
   }
@@ -1232,6 +1238,7 @@ async function onConfigPicked() {
   if (previous && available.some(m => m.method === previous)) select.value = previous;
   else if (available.length) select.value = available[0].method;
   if (serial !== selectionGeneration) return true;
+  if (desktopMetrics) state.hidden = [];
   if (available.length) onMethodPicked();
   else renderParams(null);
   syncMethodChips();
@@ -1408,7 +1415,7 @@ async function onMethodPicked() {
   // chart with ten lines on it says nothing about any of them. The middle value is
   // not more meaningful than the ends; something has to open, and this is the
   // choice that does not claim a meaning it does not have.
-  state.hidden = [];
+  if (!desktopMetrics) state.hidden = [];
   state.picked = {};
   for (const key of ["level", "half_window"]) {
     const values = (entry && entry[key === "level" ? "levels" : "half_windows"]) || [];
@@ -1420,7 +1427,200 @@ async function onMethodPicked() {
 //: What to call each parameter on the form.
 const PARAM_LABEL = { level: "level", half_window: "half window" };
 
+// Desktop query controls reuse the report's selectors, score request and CSV serializer.
+const desktopMetrics = desktopView === "metrics";
+let exportButton;
+function enableExport(result) {
+  exportButton.disabled = !result;
+  exportButton.onclick = result ? () => saveCsv(result) : null;
+}
+function menu(title, ...nodes) {
+  const box = h("details", {class:"filter-menu"}, h("summary", {text:title}), h("div", {class:"options"}, nodes));
+  box.ontoggle = () => {
+    if (!box.open) return;
+    for (const other of document.querySelectorAll(".filter-menu")) if (other !== box) other.open = false;
+    const panel = box.lastChild;
+    panel.style.left = "0px";
+    panel.style.left = Math.min(0, innerWidth - panel.getBoundingClientRect().right - 10) + "px";
+  };
+  return box;
+}
+function modelName(name) {
+  return ({irene:"IRENE ConvGRU",pysteps_lk:"pySTEPS LK",persistence:"Persistence",nowcastnet:"NowcastNet",wadepre:"WADEPre",exprecast:"exPreCast"})[name] || name;
+}
+function setupMetricPage() {
+  const field = id => $(id).closest(".field");
+  const lead = menu("", field("#q-lead-from"), field("#q-lead-to"));
+  lead.id = "lead-menu";
+  for (const input of lead.querySelectorAll("input")) input.onchange = () => {
+    syncLead();
+    runQuery();
+  };
+  const more = menu("More filters", field("#q-config"), field("#q-axis"));
+  if (!desktopInit) {
+    for (const id of ["init-range-label","q-init-quick","btn-init-range","init-panel"])
+      more.lastChild.append($("#"+id));
+  }
+  const filters = h("div", {id:"score-filters"},field("#q-method"),h("div",{id:"model-filter"}),$("#q-params"),
+    h("div",{class:"field"},h("label",{text:"Lead time"}),lead),more);
+  $(".answer").prepend(filters);
+  $(".ask").hidden = true;
+  $(".answer h2").id = "score-title";
+  $("#chart").before(h("div",{id:"lead-plot"}));
+  // The main window hosts the download next to the issue selector. Detached reports keep their own.
+  exportButton = window.parent !== window && parent.document.body.dataset.page === "verification"
+    ? parent.document.getElementById("score-export") : null;
+  if (!exportButton) {
+    exportButton = h("button",{class:"act",text:"Download CSV"});
+    filters.append(exportButton);
+  }
+  enableExport(null);
+  document.addEventListener("click", e => {
+    for (const box of document.querySelectorAll(".filter-menu[open]")) if (!box.contains(e.target)) box.open = false;
+  });
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") for (const box of document.querySelectorAll(".filter-menu[open]")) {
+      box.open = false;
+      box.firstChild.focus();
+    }
+  });
+}
+function syncLead() {
+  $("#lead-menu summary").textContent = ($("#q-lead-from").value || "Start") + " – " + ($("#q-lead-to").value || "End") + " min";
+}
+function choices(title, values, selected, label, update) {
+  const box = menu("");
+  function sync() {
+    const picked = values.filter(selected);
+    box.firstChild.textContent = picked.length === 1 ? label(picked[0]) :
+      title === "Models" && picked.length === values.length ? "All models ("+picked.length+")" : picked.length+" selected";
+    box.querySelectorAll("input").forEach(input => input.disabled = input.checked && picked.length === 1);
+  }
+  for (const value of values) {
+    const input = h("input",{type:"checkbox",checked:selected(value),onchange:()=>{
+      update(values.filter((v,i)=>box.querySelectorAll("input")[i].checked));
+      sync();
+      runQuery();
+    }});
+    box.lastChild.append(h("label",{},input,label(value)));
+  }
+  sync();
+  return h("div",{class:"field"},h("label",{text:title}),box);
+}
+function metricFilters(entry) {
+  syncLead();
+  const models = state.selected.member_names || [];
+  mount($("#model-filter"),choices("Models",models,n=>!state.hidden.includes(n),modelName,
+    picked=>state.hidden=models.filter(n=>!picked.includes(n))));
+  mount($("#q-params"),Object.keys(state.picked).map(key=>{
+    const levels = key === "level";
+    const values = [...entry[levels?"levels":"half_windows"]].sort((a,b)=>a-b);
+    return choices(levels?"Thresholds":"Half-window",values,n=>state.picked[key].includes(n),
+      n=>n+unitFor(key).replace(/[()]/g,""),picked=>state.picked[key]=picked);
+  }));
+}
+function scorePlot(result) {
+  const host = $("#lead-plot");
+  $("#chart-card").hidden = false;
+  $("#chart-empty").hidden = true;
+  $("#chart").hidden = true;
+  host.hidden = false;
+  renderKindChips();
+  const colors = ["#096ddb","#008f85","#8155ce","#cd7315","#d34e68","#396382","#8a6531","#007da5"];
+  const groups = new Map();
+  const unit = state.selected.ruler?.unit || "";
+  const parameters = manyParams();
+  for (const row of result.records) {
+    const key = JSON.stringify([row.member,...parameters.map(k=>row[k])]);
+    if (!groups.has(key)) {
+      const parts = [modelName(row.member)];
+      if (state.picked.level) parts.push((row.level ?? state.picked.level[0])+" "+unit);
+      if (state.picked.half_window) parts.push("Half-window "+(row.half_window ?? state.picked.half_window[0]));
+      groups.set(key,{label:parts.join(" · "),color:colors[groups.size%colors.length],points:new Map()});
+    }
+    groups.get(key).points.set(+row.lead_minutes,row.n_valid>0 && Number.isFinite(row.value)?row.value:null);
+  }
+  const series = [...groups.values()];
+  for (const s of series) {
+    s.empty = ![...s.points.values()].some(Number.isFinite);
+    s.off = s.empty;
+  }
+  const leads = [...new Set(result.records.map(r=>+r.lead_minutes))].sort((a,b)=>a-b);
+  const dim = ["mae","me","rmse"].includes($("#q-method").value) && unit ? " ("+unit+")" : "";
+  $("#score-title").textContent = result.meta.label + dim;
+  $("#chart-card").classList.remove("is-loading");
+  function draw() {
+    const active = series.filter(s=>!s.off);
+    const values = active.flatMap(s=>[...s.points.values()]).filter(Number.isFinite);
+    if (!values.length) return mount(host,empty("No defined scores for this selection. Try a lower threshold or a different issue time."));
+    const lo = Math.min(0,...values), hi = Math.max(0,...values);
+    const rawStep = (hi-lo || 1)/5;
+    const base = 10**Math.floor(Math.log10(rawStep));
+    const step = [1,1.5,2,2.5,3,4,5,6,8,10].find(n=>n*base>=rawStep)*base;
+    const min = Math.floor(lo/step)*step;
+    const ticks = Math.ceil(hi/step)-Math.floor(lo/step) || 5;
+    const gutter = 78, width = Math.max(480,host.clientWidth), height = Math.max(260,innerHeight-222);
+    const span = width-gutter-26, floor = height-54;
+    const gap = span/(leads.at(-1)-leads[0]+(leads[1]-leads[0] || 1));
+    const x = v=>gutter+span/2+(v-(leads[0]+leads.at(-1))/2)*gap;
+    const y = v=>floor-(v-min)/(step*ticks)*(floor-20);
+    const bar = span/leads.length*.74/active.length;
+    const svg = document.createElementNS("http://www.w3.org/2000/svg","svg");
+    svg.setAttribute("viewBox","0 0 "+width+" "+height);
+    svg.setAttribute("aria-label",$("#score-title").textContent+" by lead time");
+    function add(tag,attrs,text) {
+      const node=document.createElementNS(svg.namespaceURI,tag);
+      for(const [k,v] of Object.entries(attrs)) node.setAttribute(k,v);
+      if(text!=null) node.textContent=text;
+      svg.append(node);
+      return node;
+    }
+    const caption=(x,y,t,anchor="middle")=>add("text",{x,y,"text-anchor":anchor,fill:"#526c86","font-size":13},t);
+    for(let i=0;i<=ticks;i++){
+      const v=min+i*step;
+      add("path",{d:"M"+gutter+" "+y(v)+"H"+(width-20),stroke:"#e0e9f2"});
+      caption(gutter-12,y(v)+4,Math.abs(v)<step*1e-8?"0":String(+v.toPrecision(4)),"end");
+    }
+    let last=-Infinity;
+    for(const lead of leads) if(x(lead)-last>46){caption(x(lead),floor+23,lead);last=x(lead);}
+    caption(width/2,height-5,"Lead time (min)");
+    const tip=h("div",{id:"score-tip",hidden:true});
+    active.forEach((s,j)=>{
+      let path="";
+      for(const lead of leads){
+        const value=s.points.get(lead);
+        if(value==null){path="";continue;}
+        const a=x(lead),b=y(value);
+        if(state.kind==="bar") add("rect",{x:a+(j-active.length/2)*bar,y:Math.min(y(0),b),width:bar*.92,height:Math.abs(y(0)-b),fill:s.color});
+        else {
+          if(path) add("path",{d:path+"L"+a+" "+b,stroke:s.color,"stroke-width":2.6});
+          path="M"+a+" "+b;
+          add("circle",{cx:a,cy:b,r:3.6,fill:"white",stroke:s.color,"stroke-width":2});
+        }
+      }
+    });
+    svg.onpointermove=e=>{
+      const pos=e.clientX-svg.getBoundingClientRect().left;
+      const lead=leads.reduce((a,b)=>Math.abs(x(a)-pos)<Math.abs(x(b)-pos)?a:b);
+      mount(tip,h("b",{text:"+"+lead+" min"}),active.map(s=>h("div",{text:s.label+"   "+(s.points.get(lead)?.toPrecision(5)??"N/A")})));
+      tip.hidden=false;
+      tip.style.left=Math.max(0,Math.min(pos+14,width-tip.offsetWidth))+"px";
+    };
+    svg.onpointerleave=()=>tip.hidden=true;
+    mount(host,svg,tip);
+  }
+  mount($("#chart-legend"),series.map(s=>h("button",{class:"series",disabled:s.empty,"aria-pressed":String(!s.empty),onclick:e=>{
+    if(!s.off && series.filter(t=>!t.off).length===1)return;
+    s.off=!s.off;
+    e.currentTarget.setAttribute("aria-pressed",String(!s.off));
+    draw();
+  }},h("span",{style:"background:"+s.color}),s.label+(s.empty?" · No score":""))));
+  draw();
+  window.onresize=draw;
+}
+
 function renderParams(entry) {
+  if (desktopMetrics) return metricFilters(entry);
   const host = $("#q-params");
   if (!entry) return mount(host);
   const shown = ["level", "half_window"].filter(k => state.picked[k] !== undefined);
@@ -1521,6 +1721,16 @@ function showMetricNotice(text) {
 
 async function runQuery() {
   const generation = ++queryGeneration;
+  if (desktopMetrics) {
+    enableExport(null);
+    window.onresize = null;
+    $("#score-title").textContent = "";
+    const from = $("#q-lead-from"), to = $("#q-lead-to");
+    if (!from.validity.valid || !to.validity.valid || from.valueAsNumber > to.valueAsNumber) {
+      showMetricNotice("Choose a valid lead time range in minutes.");
+      return true;
+    }
+  }
   const host = $("#query-result");
   if (!$("#q-method").value) {
     showMetricNotice("No metric is available for this run. Re-run diagnostics with a metric selection.");
@@ -1567,7 +1777,20 @@ async function runQuery() {
     const result = await api(`/api/scores?${params.toString()}`);
     if (generation !== queryGeneration) return true;
     state.lastQuery = result;
-    mount(host, renderScores(result));
+    if (desktopMetrics) {
+      enableExport(result.records.length ? result : null);
+      if (!result.records.length) {
+        showMetricNotice("No scores match these filters.");
+        return true;
+      }
+      if ($("#q-axis").value === "lead_minutes") {
+        scorePlot(result);
+        return true;
+      }
+      $("#lead-plot").hidden = true;
+      $("#chart").hidden = false;
+      $("#score-title").textContent = result.meta.label;
+    } else mount(host, renderScores(result));
     showChart(params);
     return true;
   } catch (error) {
@@ -1757,7 +1980,7 @@ $("#q-method").addEventListener("change", () => {
   runQuery();
 });
 $("#q-axis").addEventListener("change", () => {
-  if (state.lastQuery) runQuery(); else renderKindChips();
+  if (desktopMetrics || state.lastQuery) runQuery(); else renderKindChips();
 });
 
 function renderScores(result) {
@@ -1858,6 +2081,15 @@ function renderMetricGroups() {
 const FAMILY_ROWS = ["continuous", "yes_or_no", "spatial", "moments"];
 
 function syncMethodChips() {
+  if (desktopMetrics) {
+    const select = $("#q-method");
+    for (const opt of Array.from(select.options)) if(opt.value==="ts") opt.textContent="CSI";
+    for(const m of state.metrics?.metrics || []) {
+      if(!Array.from(select.options).some(o=>o.value===m.method))
+        select.append(h("option",{value:m.method,text:(m.method==="ts"?"CSI":m.method.toUpperCase())+" (not calculated)",disabled:true}));
+    }
+    return;
+  }
   const select = $("#q-method");
   if (!select) { return; }
   if (!select.dataset.watched) {
@@ -1905,6 +2137,7 @@ async function boot() {
     return;
   }
   if (desktopView === "metrics") {
+    setupMetricPage();
     await Promise.all([loadCatalog(), loadMetrics()]);
     showView("metrics");
     return;

@@ -120,7 +120,7 @@ export async function loadMapBundle(bundleUrl: string, signal?: AbortSignal) {
   if (!response.ok) throw new Error('The map data bundle is not ready.');
   const bundle = validateBundle(await response.json());
   assertBundleAssets(bundle, resolved);
-  return {bundle, bundleUrl: resolved};
+  return {bundle: rainDisplay(bundle), bundleUrl: resolved};
 }
 
 export function leadCaption(identity: MapIdentity) {
@@ -168,4 +168,21 @@ export function legendTicks(min: number, max: number) {
   for (let value = Math.ceil((min + step * 1e-6) / step) * step; value < max - step * 0.25; value += step)
     ticks.push(Math.round(value * 1e6) / 1e6);
   return [min, ...ticks.filter(value => value > min && value < max), max];
+}
+
+// Display-only rain-rate intervals. Keep the same bins across frames and models.
+export function rainDisplay(bundle: Bundle): Bundle {
+  if (bundle.variable !== 'RR' || bundle.units !== 'mm/h') return bundle;
+  const breaks = [0, 0.01, 0.1, 1, 5, 10, 25, 50, 100];
+  const colors = ['acdff7','56bcf5','1676ce','19b495','40bd48','ffdb38','ff902e','e13844']
+    .map(hex => [0,2,4].map(i => parseInt(hex.slice(i,i+2),16)/255));
+  return {...bundle, weather_style: {min:0,max:100,step:0.01,breaks,colors,over:[0.58,0.04,0.41]}};
+}
+
+export function scaleLabels(style: Bundle['weather_style']) {
+  const ticks = style.breaks ?? legendTicks(style.min,style.max);
+  return ticks.map((v,i)=>({
+    position:style.breaks ? i/(ticks.length-1) : (v-style.min)/(style.max-style.min),
+    text:style.breaks ? String(v) : formatScaleValue(v)
+  }));
 }

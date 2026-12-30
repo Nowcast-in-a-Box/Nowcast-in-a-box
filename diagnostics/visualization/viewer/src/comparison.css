@@ -32,3 +32,51 @@
 .comparison-legend [data-field="legend-scale"] { display: inline-block; width: min(220px, 100%); height: 12px; border-radius: 3px; }
 
 .comparison-attribution { margin: 6px 0 0; font-size: 12px; color: #50677e; }
+
+.forecast-comparison {padding:10px;border:0;font:14px -apple-system,system-ui;color:#153451}
+.forecast-comparison button {border:1px solid #dbe6ef;border-radius:8px;background:white;padding:8px 13px;font-weight:550}
+.forecast-comparison button:hover {background:#edf5ff}
+.forecast-comparison button:disabled {opacity:.5;cursor:default}
+.compare-head,.transport,.comparison-controls label {display:flex;align-items:center;gap:9px}
+.compare-head {justify-content:space-between;margin-bottom:12px}
+.comparison-modes {margin:0;gap:3px;background:#eef3f9;border-radius:9px;padding:4px}
+.comparison-modes button {border:none;background:transparent;color:#536980;min-height:32px}
+.comparison-modes button[aria-pressed=true] {background:white;color:#0768cf;box-shadow:0 1px 4px #132c491c}
+.forecast-comparison :is([data-field=save],[data-field=play]) {color:white;background:#086bd7;border-color:#086bd7}
+.forecast-comparison :is([data-field=save],[data-field=play]):hover {background:#0053ad}
+.comparison-controls {align-items:center;border-top:1px solid #e0e8f1;padding-top:12px}
+.comparison-controls label {flex:1 1 170px;max-width:320px}
+.comparison-controls b {background:#086bd7;color:white;border-radius:6px;padding:4px 7px}
+.comparison-controls label:last-of-type b {background:#008179}
+.comparison-controls select {padding:9px;white-space:nowrap;text-overflow:ellipsis}
+[data-field=hint]{margin-left:auto;color:#57718b}
+.comparison-result{position:relative}
+.comparison-identities {position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;z-index:3;margin:0;pointer-events:none}
+.comparison-identities>div {pointer-events:auto;background:#fffffff2;box-shadow:0 2px 8px #15345122;padding:9px 12px;border-radius:8px;font-weight:600;max-width:40%}
+.comparison-identities>div+div {color:#006958}
+.comparison-maps {height:clamp(295px,calc(100vh - 458px),900px);border-radius:11px;gap:7px}
+.comparison-divider{display:none}
+.comparison-maps[data-mode=observations] .comparison-divider {display:grid;place-items:center;border:none;pointer-events:auto;touch-action:none;cursor:ew-resize;width:38px;transform:translateX(-50%);z-index:4;color:#056acc;font:bold 23px system-ui;background:linear-gradient(90deg,transparent 46%,white 46% 54%,transparent 54%);filter:drop-shadow(0 0 2px #1f3d59aa)}
+.comparison-divider:before{content:"";position:absolute;z-index:-1;background:white;width:38px;height:38px;border-radius:100%}
+.zoom{position:absolute;right:12px;top:60px;display:grid;box-shadow:0 2px 6px #16324d25;border-radius:9px;overflow:hidden}
+.zoom button {border-radius:0;padding:8px;font-size:12px}
+.zoom button:nth-child(-n+2){font-size:18px}
+.transport {margin-top:12px}
+.transport label {flex:1;margin:0 10px;min-width:0}
+.comparison-range input {accent-color:#086bd7;margin:5px 0}
+[data-field=mix-label]{display:flex;align-items:center;gap:12px}
+[data-field=mix-label] input{flex:1;accent-color:#008179}
+.comparison-legend{justify-content:center;font-size:13px}
+.comparison-attribution{font-size:11px;text-align:center}
+
+.detached .comparison-maps {height:max(310px,calc(100vh - 305px))}
+.comparison-attribution summary {cursor:pointer;color:#42668a}
+.comparison-controls [data-field=swap] {font-size:18px;padding:4px 10px}
+.comparison-maps {height:max(260px,calc(100vh - 470px))}
+.comparison-maps[data-mode=blend] {height:max(244px,calc(100vh - 500px))}
+@media(max-height:800px){
+ .compare-head {margin-bottom:6px}
+ .comparison-controls {padding-top:7px;margin-bottom:7px}
+ .comparison-identities>div {font-size:12px;padding:6px}
+ .transport {margin-top:6px}
+}

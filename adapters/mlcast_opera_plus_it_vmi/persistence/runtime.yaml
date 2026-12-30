@@ -1,0 +1,22 @@
+schema: nib.resource.v1
+kind: model
+id: persistence
+product_ids: [opera-persistence]
+name: Persistence
+weights:
+  file: run.py
+  sha256: "d06eab974a2d600d07cb0f3cdf68a236a8ebec150e6cfaad0a0248f239d5cb69"
+  embedded: true
+  status: not_required
+container:
+  image: nib-opera:desktop-2
+  build:
+    context: "."
+    dockerfile: adapters/mlcast_opera_plus_it_vmi/Dockerfile.desktop
+  command: ["persistence", "--run", "/run"]
+  mounts:
+    - name: run
+      target: /run
+      write: true
+    - name: inputs
+      target: /run/inputs

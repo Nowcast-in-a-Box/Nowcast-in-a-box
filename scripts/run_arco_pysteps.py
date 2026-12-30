@@ -90,7 +90,7 @@ def _preflight_access(
     """Check credentials with one small synchronous request before opening Zarr."""
     token = base64.b64encode(f"{username}:{access_key}".encode()).decode()
     request = urllib.request.Request(
-        url.rstrip("/") + "/.zmetadata", headers={"Authorization": "Basic " + token}
+        url.rstrip("/") + "/zarr.json", headers={"Authorization": "Basic " + token}
     )
     try:
         with _proxy_opener(proxy).open(request, timeout=30) as response:

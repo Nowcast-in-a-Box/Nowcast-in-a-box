@@ -4,7 +4,7 @@ import {get as getProjection} from 'ol/proj.js';
 import {createBoundaryLayer} from '../src/boundary-layer.ts';
 import {
   assertBundleAssets, boundaryTilePath, exportIdentity, leadCaption, legendTicks,
-  loadMapBundle, mapIdentity, resolveAssetUrl, sourceIdentityNote, validateBundle,
+  rainDisplay, scaleLabels, loadMapBundle, mapIdentity, resolveAssetUrl, sourceIdentityNote, validateBundle,
 } from '../src/bundle.ts';
 
 const tiles = {origin: [-180, 90], tile_size: 512, resolutions: [1], keys: ['0/0/0', '7/13/67'], symbol_types: {}};
@@ -115,4 +115,14 @@ test('loadMapBundle fetches the given bundle URL and keeps its asset base', asyn
   } finally {
     globalThis.fetch = previous;
   }
+});
+
+test('RR display keeps trace rainfall visible without altering reflectivity or saved metadata',()=>{
+  const original={variable:'RR',units:'mm/h',weather_style:{min:0,max:255}};
+  const style=rainDisplay(original).weather_style;
+  assert.equal(original.weather_style.max,255);
+  assert.equal(style.colors.length+1,style.breaks.length);
+  assert.equal(scaleLabels(style)[1].text,'0.01');
+  const echo={variable:'CREF',units:'dBZ'};
+  assert.equal(rainDisplay(echo),echo);
 });

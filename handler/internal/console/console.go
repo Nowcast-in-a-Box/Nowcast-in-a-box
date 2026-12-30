@@ -17,13 +17,16 @@ import (
 //go:embed console_page.html
 var consolePage string
 
+//go:embed workspace.js
+var workspaceScript string
+
 //go:embed desktop.js
 var desktopScript string
 
 //go:embed console_assets/fonts
 var consoleFonts embed.FS
 
-//go:embed console_assets/workspace.png console_assets/atmosphere.jpg
+//go:embed console_assets/workspace.png console_assets/atmosphere.jpg console_assets/nib-dark.png console_assets/theme.css console_assets/brand.png console_assets/*.svg
 var desktopArt embed.FS
 
 func ServeDesktopArt(w http.ResponseWriter, r *http.Request) {
@@ -54,7 +57,7 @@ func ServePage(w http.ResponseWriter, token string) {
 func ServeDesktopScript(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-cache")
-	_, _ = io.WriteString(w, desktopScript)
+	_, _ = io.WriteString(w, workspaceScript+"\n"+desktopScript)
 }
 
 // consoleFontNames are the embedded Source Sans 3 glyphs (SIL OFL 1.1) the

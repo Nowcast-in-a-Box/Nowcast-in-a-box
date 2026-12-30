@@ -33,7 +33,7 @@ test('settings IPC restricts GPU lookup and output opening to the trusted main f
   await new Promise(resolve=>setImmediate(resolve));
   const event={sender:contents,senderFrame:contents.mainFrame};
   const gpu=handlers.get('nib:host-gpu'), runs=handlers.get('nib:open-runs');
-  for(const action of [gpu,runs]) {
+  for(const action of [gpu,runs,handlers.get('nib:arco')]) {
     await assert.rejects(action({...event,senderFrame:{url:contents.mainFrame.url}}));
     contents.mainFrame.url='https://example.invalid/';
     await assert.rejects(action(event));

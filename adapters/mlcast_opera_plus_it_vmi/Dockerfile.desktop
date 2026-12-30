@@ -1,0 +1,5 @@
+FROM nib-pysteps-lk:cma-1
+COPY adapters/mlcast_opera_plus_it_vmi /app/adapters/mlcast_opera_plus_it_vmi
+COPY utils /app/utils
+COPY interfaces /app/interfaces
+ENTRYPOINT ["python","-m","adapters.mlcast_opera_plus_it_vmi.desktop"]

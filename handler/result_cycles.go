@@ -15,6 +15,7 @@ type resultCycle struct {
 	SampleID   string    `json:"sample_id"`
 	InitTime   time.Time `json:"init_time"`
 	HasMetrics bool      `json:"has_metrics,omitempty"`
+	Waiting    bool      `json:"waiting_observations,omitempty"`
 }
 
 type savedSample struct {
@@ -83,7 +84,7 @@ func resultCycles(runs, view string, includePending bool) ([]resultCycle, error)
 			Samples      []savedSample
 			Diagnostics  []struct{ Kind, Status, Path string }
 			Forecasts    map[string]json.RawMessage
-			Observations struct{ Target json.RawMessage }
+			Observations struct{ Context, Target json.RawMessage }
 		}
 		if !readResultJSON(filepath.Join(root, "manifest.json"), &manifest) || manifest.ID != id ||
 			(manifest.Schema != "nib.run.v1" && manifest.Schema != "nib.run.v2") {
@@ -94,6 +95,7 @@ func resultCycles(runs, view string, includePending bool) ([]resultCycle, error)
 			samples = []savedSample{manifest.Sample}
 		}
 		verifiedIDs := make(map[string]bool)
+		waiting := false
 		if view == "metrics" {
 			var paths []string
 			for i := len(manifest.Diagnostics) - 1; i >= 0; i-- {
@@ -106,8 +108,9 @@ func resultCycles(runs, view string, includePending bool) ([]resultCycle, error)
 			for _, sample := range verified {
 				verifiedIDs[sample.ID] = true
 			}
-			if includePending && len(manifest.Forecasts) > 0 && len(manifest.Observations.Target) > 0 &&
-				string(manifest.Observations.Target) != "null" {
+			hasTarget := len(manifest.Observations.Target) > 0 && string(manifest.Observations.Target) != "null"
+			waiting = !hasTarget && len(manifest.Observations.Context) > 0 && string(manifest.Observations.Context) != "null" && manifest.Sample.ID != ""
+			if includePending && len(manifest.Forecasts) > 0 && (hasTarget || waiting) {
 				samples = append(verified, samples...)
 			} else {
 				samples = verified
@@ -130,7 +133,7 @@ func resultCycles(runs, view string, includePending bool) ([]resultCycle, error)
 			init := sample.Init.UTC()
 			if sample.ID != "" && !init.IsZero() && !seen[init] {
 				seen[init] = true
-				result = append(result, resultCycle{id, sample.ID, init, verifiedIDs[sample.ID]})
+				result = append(result, resultCycle{RunID: id, SampleID: sample.ID, InitTime: init, HasMetrics: verifiedIDs[sample.ID], Waiting: waiting && !verifiedIDs[sample.ID]})
 			}
 		}
 	}

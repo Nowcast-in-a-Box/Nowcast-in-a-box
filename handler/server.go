@@ -17,10 +17,12 @@ import (
 
 // Version is stamped by the build; plain go build has no branch metadata.
 var Version = "dev-unknown"
-var desktopUI = "2.0.0-alpha.1"
+var desktopUI = "2.0.0-alpha.3.13"
 
 // Server is the loopback HTTP API.
 type Server struct {
+	dpc            dpcFeed
+	arco           dpcFeed
 	Config         Config
 	Preflight      []func() Check
 	Runner         CommandRunner
@@ -136,6 +138,10 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /v1/status", s.handleStatus)
 	mux.HandleFunc("POST /v1/control/stop", s.authorize(s.handleStop))
 	mux.HandleFunc("POST /v1/control/restart", s.authorize(s.handleRestart))
+	mux.HandleFunc("GET /v1/arco-live", s.authorize(s.handleArco))
+	mux.HandleFunc("POST /v1/arco-live", s.authorize(s.handleArco))
+	mux.HandleFunc("GET /v1/dpc-live", s.authorize(s.handleDPC))
+	mux.HandleFunc("POST /v1/dpc-live", s.authorize(s.handleDPC))
 	mux.HandleFunc("POST /v1/datasets/{dataset}/scan", s.authorize(s.handleSourceScan))
 	mux.HandleFunc("POST /v1/datasets/{dataset}/inspect", s.authorize(s.handleReaderInspect))
 	mux.HandleFunc("GET /v1/dashboard", s.authorize(s.handleDashboard))

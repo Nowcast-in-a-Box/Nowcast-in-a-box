@@ -465,3 +465,48 @@ html[data-desktop-result="metrics"] #q-methods .chip:disabled {
   border-color: #e2e8f0;
   cursor: default;
 }
+
+html[data-desktop-result="metrics"] {
+  body {background:white;color:#16334f;font-family:-apple-system,BlinkMacSystemFont,sans-serif}
+  main {max-width:none;padding:20px 26px}
+  .split {display:block}
+  .split>.answer {overflow:visible;max-height:none;padding:0}
+  .answer>.card {padding:0;border:none;box-shadow:none}
+  #chart-note,#query-result {display:none}
+  #score-title {font-size:21px;letter-spacing:-.4px}
+  #score-filters {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding-bottom:20px;border-bottom:1px solid #dde7f1;margin-bottom:22px}
+  #score-filters .field {display:flex;flex-direction:row;align-items:center;gap:9px;flex:none!important;margin:0}
+  #score-filters label {color:#445e79;font-size:13px;font-weight:500;margin:0}
+  #q-params {display:contents}
+  #q-method {width:106px}
+  #score-filters :is(select,summary,input[type=number]) {border:1px solid #d4e0ec;background:white;border-radius:8px;color:#133352;font-size:14px;padding:9px 12px;min-height:39px;cursor:pointer}
+  .filter-menu {position:relative}
+  summary {list-style:none;display:flex;gap:15px;align-items:center;justify-content:space-between}
+  summary:after {content:"";width:6px;height:6px;border:solid #466481;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin-bottom:3px}
+  .options {position:absolute;top:calc(100% + 5px);background:white;box-shadow:0 8px 26px #17385a21;z-index:5;border-radius:10px;border:1px solid #dce5ef;padding:10px;min-width:175px;width:max-content;max-width:min(420px,85vw);max-height:65vh;overflow:auto}
+  .options>label {display:flex;align-items:center;gap:8px;padding:9px;cursor:pointer}
+  .options>label:hover {background:#edf5ff}
+  .options input[type=checkbox] {width:16px;height:16px;accent-color:#096dd9}
+  #score-filters .options .field {display:grid;padding:6px}
+  #q-config {max-width:350px}
+  #lead-menu input {width:135px}
+  #lead-plot {position:relative}
+  #lead-plot svg {display:block;width:100%;cursor:crosshair}
+  #score-tip {position:absolute;top:6%;background:white;border:1px solid #d3e0ef;border-radius:10px;box-shadow:0 6px 20px #14335920;padding:12px 15px;font-size:13px;line-height:1.7;pointer-events:none;max-height:85%;overflow:hidden}
+  #chart-legend {gap:12px;flex:1;min-width:0}
+  .series {display:flex;gap:8px;align-items:center;border:none;background:none;font-size:14px;color:#153654;padding:6px 4px;cursor:pointer}
+  .series span {width:24px;height:3px;border-radius:3px}
+  .series[aria-pressed=false] {opacity:.45;text-decoration:line-through}
+  #q-kind {background:#eff4fa;padding:4px;border-radius:9px}
+  #q-kind .chip {border:none;border-radius:6px;text-transform:capitalize;padding:6px 15px;background:none;color:#49617d}
+  #q-kind .chip[aria-pressed=true] {background:white;color:#086cd9;box-shadow:0 1px 4px #17335518}
+}
+
+html[data-desktop-result="metrics"] .series:disabled {opacity:.75;text-decoration:none;cursor:default}
+
+html[data-desktop-result=visualization] {
+ body {background:white}
+ main {padding:6px;max-width:none}
+ .card {border:none;box-shadow:none;padding:6px}
+ #viz-picker {margin:0}
+}

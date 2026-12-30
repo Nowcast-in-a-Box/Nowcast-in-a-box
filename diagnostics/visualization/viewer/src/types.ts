@@ -9,7 +9,7 @@ export type Bundle = {
   terrain: SourceInfo & {colors: [number, string][]; shape?: number[]; land_only?: boolean};
   boundaries: SourceInfo & {tiles?: BoundaryTiles;
     styles: Record<string, {edgecolor: string; linewidth: number; linestyle?: string}>};
-  weather_style: {min: number; max: number; step: number; colors: number[][]; over: number[]};
+  weather_style: {breaks?: number[]; min: number; max: number; step: number; colors: number[][]; over: number[]};
 };
 export type LayerName = 'weather' | 'terrain' | 'boundaries';
 export type LayerSetting = {visible: boolean; opacity: number};

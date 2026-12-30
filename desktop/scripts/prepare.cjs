@@ -26,6 +26,7 @@ for (const folder of ['adapters', 'diagnostics', 'interfaces', 'utils']) {
   fs.cpSync(path.join(repo, folder), path.join(resources, folder), { recursive: true, filter: include });
 }
 require('./live-reader.cjs')(resources);
+fs.copyFileSync(path.join(desktop,'src/arco_live.py'),path.join(resources,'arco_live.py'));
 const marker = path.join(build, 'offline.flag');
 if (offline) {
   const file = path.join(resources, 'adapters/dpc_sri_geotiff/irene/runtime.yaml');

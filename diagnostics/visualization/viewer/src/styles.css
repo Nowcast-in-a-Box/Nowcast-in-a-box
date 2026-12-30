@@ -206,3 +206,12 @@ input[type=range]:disabled { --accent:#aeb4bb; }
   .legend { max-width: calc(100% - 16px); }
   .attribution { max-width: calc(100% - 16px); }
 }
+
+.workspace.sidebar-collapsed {grid-template-columns:0 minmax(0,1fr)}
+.workspace.sidebar-collapsed .sidebar {display:none}
+.workspace .toolbar {background:white;padding:0 12px;gap:12px}
+.workspace .layer-toggle {padding:8px 14px;color:#14548b;font-weight:600}
+.workspace .toolbar h1 {font-size:15px;color:#153451}
+.workspace .toolbar .export {border-radius:8px}
+
+.workspace.sidebar-collapsed .map-column {grid-column:1/-1;grid-row:2}

@@ -389,8 +389,20 @@ func (s *Server) startTriggerRun(trigger *Trigger, due time.Time) (outcome, star
 		// Every scheduled point is its own run of the frozen window.
 		key += ":order:" + due.UTC().Format(time.RFC3339)
 	} else {
-		if request.DataID == "cma_radar" {
+		if request.DataID == "cma_radar" || request.DataID == arcoData {
 			trigger.Radar.Folder = s.dataRoot(request.DataID)
+			if request.DataID == arcoData && trigger.Radar.Folder != "" && trigger.Radar.Folder == arcoFolder() {
+				s.syncArco(false)
+			}
+		}
+		if request.DataID == ireneData {
+			root := s.dataRoot(ireneData)
+			if root == s.dpcFolder() {
+				s.syncDPC(false)
+			}
+			if root != "" {
+				_, trigger.Radar = dpcIndex(root)
+			}
 		}
 		windows, err := s.newestSamples(s.serviceContext(), request.DataID, &trigger.Radar)
 		trigger.windows = windows
@@ -448,7 +460,7 @@ func (s *Server) newestSamples(ctx context.Context, dataID string, scan *RadarSc
 	if err != nil {
 		return nil, err
 	}
-	if dataID == "cma_radar" {
+	if dataID == "cma_radar" || dataID == arcoData {
 		scan.Incomplete, _ = page["incomplete"].(string)
 		scan.Duplicate, _ = page["duplicate"].(string)
 		scan.Latest, _ = page["latest_radar"].(string)

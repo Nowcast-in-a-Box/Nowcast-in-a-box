@@ -1,0 +1,22 @@
+schema: nib.resource.v1
+kind: model
+id: pysteps_lk
+product_ids: [opera-pysteps-lk]
+name: pySTEPS LK
+weights:
+  file: algorithm-manifest.json
+  sha256: "c668a5a4160da4756976350677b625a44c37bd418229e87a335714d39289c01f"
+  embedded: true
+  status: not_required
+container:
+  image: nib-opera:desktop-2
+  build:
+    context: "."
+    dockerfile: adapters/mlcast_opera_plus_it_vmi/Dockerfile.desktop
+  command: ["pysteps_lk", "--run", "/run", "--algorithm-manifest", "/app/adapters/mlcast_opera_plus_it_vmi/pysteps_lk/algorithm-manifest.json"]
+  mounts:
+    - name: run
+      target: /run
+      write: true
+    - name: inputs
+      target: /run/inputs

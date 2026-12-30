@@ -194,6 +194,10 @@ func TestOrderStaticValidationAndOptionsDoNotNeedDockerOrData(t *testing.T) {
 		models, _ := entry["models"].([]any)
 		wantModels := len(server.Resources.Models[id])
 		wantTargets, wantSize := float64(20), float64(128)
+		wantContext := float64(6)
+		if id == "mlcast_opera_plus_it_vmi" {
+			wantContext, wantSize = 3, 448
+		}
 		if id == "dpc_sri_geotiff" {
 			wantModels--
 			wantTargets, wantSize = 12, 256
@@ -212,7 +216,7 @@ func TestOrderStaticValidationAndOptionsDoNotNeedDockerOrData(t *testing.T) {
 			}
 		}
 		fixed, _ := entry["fixed"].(map[string]any)
-		if fixed["context_frames"] != float64(6) || fixed["target_frames"] != wantTargets || fixed["width"] != wantSize || fixed["height"] != wantSize {
+		if fixed["context_frames"] != wantContext || fixed["target_frames"] != wantTargets || fixed["width"] != wantSize || fixed["height"] != wantSize {
 			t.Fatalf("missing fixed profile: %#v", entry)
 		}
 		verification, _ := entry["verification"].(map[string]any)
