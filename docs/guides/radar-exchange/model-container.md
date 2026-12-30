@@ -73,7 +73,7 @@ What the model author provides
 | Weights | Supply an existing file matching the declared SHA-256. | `/opt/nib/weights/NowcastNet.onnx` |
 | Forecast | Write a fresh consolidated Zarr v2 store under a writable parent. Return decoded float32 values and a mask in physical units. | `/out/forecast.zarr` with `reflectivity(time, y, x)` of shape (20, 128, 128) |
 
-The [reader guide](reader-integration.md) distinguishes native observations from the projected model crop. File structure alone cannot establish that the model was trained for a given product.
+The [reader guide](https://github.com/Nowcast-in-a-Box/Nowcast-in-a-box/tree/feat/data-reader/docs/guides/data-reader) distinguishes native observations from the projected model crop. File structure alone cannot establish that the model was trained for a given product.
 
 ## Build and run the CMA example
 

@@ -33,7 +33,7 @@ def main():
         )
     for args in (["-m", "unittest", "-v", "test_exchange"], ["test_tutorial.py"]):
         subprocess.run([sys.executable, *args], cwd=GUIDE, check=True)
-    print("PASS radar exchange, including all documented quick start commands")
+    print("PASS radar exchange, including standalone script checks")
 
 
 if __name__ == "__main__":
