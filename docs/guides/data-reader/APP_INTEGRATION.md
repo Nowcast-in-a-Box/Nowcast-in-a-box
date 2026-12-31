@@ -2,15 +2,23 @@
 
 The first end-to-end case is CMA CREF → NowcastNet. The reader accepts six historical scans without requiring future verification frames. The model container writes the forecast directly. The App still needs to schedule the two steps and surface validation errors.
 
-## Which code to use
+## One branch for the App
 
-| Component | GitHub branch | Entry point |
-| --- | --- | --- |
-| Reader and validation | [feat/data-reader](https://github.com/Nowcast-in-a-Box/Nowcast-in-a-box/tree/feat/data-reader/docs/guides/data-reader) | `python -m adapters.cma_radar.export_context`, [other readers](https://github.com/Nowcast-in-a-Box/Nowcast-in-a-box/blob/feat/data-reader/docs/guides/data-reader/README.md) |
-| Forecast images | [feat/radar-zarr-exchange](https://github.com/Nowcast-in-a-Box/Nowcast-in-a-box/tree/feat/radar-zarr-exchange) | [CMA build](https://github.com/Nowcast-in-a-Box/Nowcast-in-a-box/blob/feat/radar-zarr-exchange/docs/guides/radar-exchange/model-container.md), [DMI and DPC builds](https://github.com/Nowcast-in-a-Box/Nowcast-in-a-box/tree/feat/radar-zarr-exchange/scripts/forecast_containers) |
-| Exchange contract | [Radar draft 0.1.0](https://github.com/Nowcast-in-a-Box/Nowcast-in-a-box/blob/feat/radar-zarr-exchange/docs/guides/radar-exchange/specs/0.1.0-draft/radar.md) | `docs/guides/radar-exchange/validate.py` and `export_forecast.py` |
+```sh
+git clone --recurse-submodules --branch feat/data-reader https://github.com/Nowcast-in-a-Box/Nowcast-in-a-box.git
+cd Nowcast-in-a-box
+python -m pip install -r docs/guides/radar-exchange/requirements.txt
+```
 
-Use separate checkouts with their pinned Atlas submodules. Build the model image from the forecast branch first. Run the commands below from the reader checkout. The exchange boundary is a directory on disk. Do not import Python adapters into the Go handler. Pass paths as separate arguments through the existing job runner.
+Use an isolated Python 3.12 environment. In an existing checkout, switch to this branch and run `git submodule update --init --recursive`. All paths below are relative to this repository. The main desktop launcher still needs job orchestration for these commands.
+
+| Route | Build and runtime requirements |
+| --- | --- |
+| [CMA NowcastNet](../radar-exchange/model-container.md) | Supply the existing NowcastNet.onnx in the weights build context. The Dockerfile verifies the pinned checksum and embeds the file in the local image. |
+| [DMI pySTEPS LK](../../../scripts/forecast_containers/README.md) | Build the dmi target using the NiB pySTEPS runtime. No trained weights are needed. |
+| [DPC IRENE](../../../scripts/forecast_containers/README.md) | Build the irene target using the pinned upstream image. Mount the existing irene.pt artifacts read-only. |
+
+See [reader configurations](README.md) and the [exchange specification](../radar-exchange/specs/0.1.0-draft/radar.md). Build the chosen image first. Use the job runner to pass argument arrays and mount paths. Do not import Python adapters into the Go handler.
 
 ## CMA smoke test
 
@@ -48,7 +56,7 @@ The regional reader produces a 128 × 128 projected grid with 3 km spacing. The 
 | DMI fullRange → pySTEPS LK | dbz, last 3 × 10 min, finite pixels | radar_reflectivity | 12 × y × x, every 10 min |
 | DPC SRI → IRENE | rain_rate, 6 × 5 min, configured region | precipitation_rate | 4 members × 12 × 256 × 256, every 5 min |
 
-DMI and DPC use local base images. IRENE also needs the read-only model artifacts. Both entry points accept either northing order and write increasing northing. Use the [reader commands](https://github.com/Nowcast-in-a-Box/Nowcast-in-a-box/blob/feat/data-reader/docs/guides/radar-exchange/reader-integration.md) and the default IRENE crop. ArcoDataHub VMI, IMERG and GOES-19 have reader support only in this handoff. Satellite products use separate profiles.
+Both entry points accept either northing order and write increasing northing. Use the [reader commands](../radar-exchange/reader-integration.md) and the default IRENE crop. ArcoDataHub VMI, IMERG and GOES-19 have reader support only in this handoff. Satellite products use separate profiles.
 
 ## Download naming
 
@@ -63,4 +71,4 @@ X is the output interval in minutes. Y is the maximum lead in minutes. In this c
 
 ## Release boundaries
 
-This is a development handoff. No new desktop release, public image, model weights or raw files are included. Review product licensing, attribution and Atlas registration before distribution. Check the model, product, expected dimensions and timestamps in addition to structural validation. Existing forecasts without `forecast_product` can be migrated on the forecast branch using `python docs/guides/radar-exchange/migrate_forecast.py OLD.zarr NEW.zarr`. Inspect the product assignment before publishing.
+This is a development handoff. No new desktop release, public image, model weights or raw files are included. Review product licensing, attribution and Atlas registration before distribution. Check the model, product, expected dimensions and timestamps in addition to structural validation. Existing forecasts without `forecast_product` can be migrated using `python docs/guides/radar-exchange/migrate_forecast.py OLD.zarr NEW.zarr`. Inspect the product assignment before publishing.
