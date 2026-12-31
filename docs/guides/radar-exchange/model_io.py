@@ -56,7 +56,16 @@ def forecast(ds, field, steps):
         k: ds.attrs[k]
         for k in ["nib_spec_version", "source_product", "cadence_seconds"]
     }
-    out.attrs.update(model_name="persistence_demo", model_version="0.1.0")
+    out.attrs.update(
+        model_name="persistence_demo",
+        model_version="0.1.0",
+        forecast_product={
+            "reflectivity": "composite_reflectivity",
+            "rain_rate": "precipitation_rate",
+            "dbz": "radar_reflectivity",
+            "vmi": "vertical_maximum_intensity",
+        }.get(field, field),
+    )
     return out
 
 

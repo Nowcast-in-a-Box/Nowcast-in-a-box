@@ -14,6 +14,7 @@ import xarray as xr
 
 from interfaces.fields import Forecast
 from interfaces.model import InputRequirements, OutputSpecification
+from utils.forecast_products import forecast_product
 from utils.model_contract import validate_input
 from utils.zarr_fields import ZarrFields
 
@@ -76,6 +77,18 @@ class ModelStoreTest(unittest.TestCase):
         store = ZarrFields(self.src, "rain_rate")
         return store, store.observations(self.req)
 
+    def test_radar_products(self):
+        for variable, expected in (
+            ("dbz", "radar_reflectivity"),
+            ("rain_rate", "precipitation_rate"),
+            ("CREF", "composite_reflectivity"),
+            ("VMI", "vertical_maximum_intensity"),
+        ):
+            with self.subTest(variable=variable):
+                self.assertEqual(forecast_product(variable), expected)
+        with self.assertRaises(ValueError):
+            forecast_product(" ")
+
     def test_round_trip(self):
         store, obs = self.read()
         validate_input(obs, self.req, Example().capabilities())
@@ -100,6 +113,8 @@ class ModelStoreTest(unittest.TestCase):
                 d.time, d.forecast_reference_time + d.lead_time
             )
             self.assertEqual(d.lead_time.dims, ("time",))
+            self.assertEqual(d.forecast_product, "precipitation_rate")
+            self.assertNotIn("model_description", d.attrs)
         with self.assertRaises(FileExistsError):
             store.write_forecast(self.dst, fc, obs, Example())
 

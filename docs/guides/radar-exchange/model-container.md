@@ -99,7 +99,7 @@ Use `--zarr INPUT_STORE FIELD OUTPUT_STORE`. The input must contain `.zmetadata`
 
 ## Forecast time and model identity
 
-Store `model_name` and `model_version` from the declaration, plus `source_product`, `nib_spec_version` and `cadence_seconds`. The output cadence describes the spacing between leads. The reference time is a scalar UTC timestamp. Both valid `time` and elapsed `lead_time` use the time dimension. For every index, valid time equals reference time plus elapsed time.
+Store `model_name` and `model_version` from the declaration, plus `source_product`, `forecast_product`, `nib_spec_version` and `cadence_seconds`. The output cadence describes the spacing between leads. The reference time is a scalar UTC timestamp. Both valid `time` and elapsed `lead_time` use the time dimension. For every index, valid time equals reference time plus elapsed time.
 
 | Reference UTC | Lead in Atlas | Stored duration | Valid UTC |
 | --- | --- | --- | --- |

@@ -4,6 +4,7 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 import xarray as xr
+from export_forecast import download_name
 from migrate_forecast import convert, normalize
 from model_io import forecast
 from synthetic import sample
@@ -11,6 +12,21 @@ from validate import validate
 
 
 class ExchangeTest(unittest.TestCase):
+    def test_forecast_product_and_download(self):
+        fc = forecast(sample("dpc"), "rain_rate", 3)
+        fc.attrs.update(source_product="dpc_sri_geotiff", model_name="irene")
+        self.assertEqual(fc.forecast_product, "precipitation_rate")
+        name = download_name(fc.isel(time=slice(1, None)))
+        self.assertTrue(name.startswith("NiB_DPC_IRENE_RRATE_"))
+        self.assertTrue(name.endswith("Z_step5min_horizon15min.zarr"))
+        del fc.attrs["forecast_product"]
+        self.assertTrue(validate(fc, "forecast"))
+        self.assertEqual(normalize(fc).forecast_product, "precipitation_rate")
+        self.assertNotIn("forecast_product", fc.attrs)
+        fc.attrs["forecast_product"] = " "
+        with self.assertRaises(ValueError):
+            download_name(fc)
+
     def test_grid_and_values(self):
         ds = sample("dmi")
         ds.x.attrs["units"] = "km"

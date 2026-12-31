@@ -11,6 +11,7 @@ from tempfile import TemporaryDirectory
 import numpy as np
 
 from interfaces.fields import Observations
+from utils.forecast_products import forecast_product
 from utils.model_contract import utc, validate_field, validate_forecast
 
 
@@ -152,6 +153,7 @@ class ZarrFields:
             root.attrs.update(
                 nib_spec_version=self.group.attrs["nib_spec_version"],
                 source_product=observations.source,
+                forecast_product=forecast_product(spec.variable_id),
                 model_name=info.id,
                 model_version=info.version,
                 cadence_seconds=int(leads[1] - leads[0]),

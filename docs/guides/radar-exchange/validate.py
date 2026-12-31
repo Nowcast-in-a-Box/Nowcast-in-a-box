@@ -40,7 +40,7 @@ def validate(ds, stage):
             )
     attrs = ["nib_spec_version", "source_product"]
     if fc:
-        attrs.extend(["model_name", "model_version"])
+        attrs.extend(["forecast_product", "model_name", "model_version"])
     for attr in attrs:
         val = ds.attrs.get(attr)
         check(isinstance(val, str) and val.strip(), attr, "supply a nonempty string")

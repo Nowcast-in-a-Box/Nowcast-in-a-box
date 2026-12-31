@@ -1,5 +1,7 @@
 # Model contribution template
 
+Set the top-level `model_description` to one sentence describing the input, prediction task and output grid. The forecast store references this declaration by model name and version.
+
 Copy `adapter.py`, `Dockerfile`, `requirements.txt`, and this README into
 `adapters/<data-id>/<model-id>/`. Move the template `declaration.json` to
 `atlas/contracts/models/<data-id>/<model-id>.json`; that file is the single declaration

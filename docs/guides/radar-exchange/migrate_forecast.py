@@ -41,6 +41,19 @@ def normalize(ds):
         ):
             raise ValueError("cannot infer a regular whole-second cadence")
         out.attrs["cadence_seconds"] = int(gaps[0] // second)
+    if "forecast_product" not in out.attrs:
+        products = {
+            "reflectivity": "composite_reflectivity",
+            "rain_rate": "precipitation_rate",
+            "dbz": "radar_reflectivity",
+            "vmi": "vertical_maximum_intensity",
+        }
+        fields = [
+            k for k, v in out.data_vars.items() if "time" in v.dims and v.ndim >= 3
+        ]
+        if len(fields) != 1 or fields[0] not in products:
+            raise ValueError("set forecast_product explicitly for this output")
+        out.attrs["forecast_product"] = products[fields[0]]
     issues = validate(out, "forecast")
     if issues:
         raise ValueError("\n".join(issues))
