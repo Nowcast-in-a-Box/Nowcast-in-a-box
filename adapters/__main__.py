@@ -140,7 +140,8 @@ def run(
 
     if output_zarr:
         options = (config.get("output") or {}).get("zarr")
-        profile = options.get("profile") if isinstance(options, Mapping) else None
+        options = options if isinstance(options, Mapping) else {}
+        profile = options.get("profile")
         if request.source in {"imerg_final", "goes19_abi"}:
             from utils.satellite_exchange import write_satellite
 
@@ -149,7 +150,8 @@ def run(
             written = write_satellite(bundle, output_zarr)
             spec_label = "NiB satellite exchange draft"
         elif profile == "radar-exchange" or (
-            request.source == "dmi_odim_fullrange" and profile is None
+            request.source in {"dmi_odim_fullrange", "mlcast_opera_plus_it_vmi"}
+            and profile is None
         ):
             from utils.radar_observations import write_radar_bundle
 
@@ -203,7 +205,7 @@ def main() -> None:
         help=(
             "Optional persistent Zarr output path. "
             "Overrides output.zarr.path in YAML. "
-            "Supported by CMA radar and the current geostationary satellite adapters."
+            "Use a new destination for NiB radar and satellite exchange stores."
         ),
     )
     parser.add_argument(

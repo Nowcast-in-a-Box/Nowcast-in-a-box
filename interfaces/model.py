@@ -49,6 +49,7 @@ class ModelCapabilities:
     data_adapter_id: str
     task: str
     status: str
+    model_description: str = ""
 
 
 class ModelAdapter(ABC):
@@ -92,6 +93,10 @@ class DeclaredModelAdapter(ModelAdapter):
             self._declaration = json.load(stream)
         if self._declaration.get("schema") != "nib.model.v1":
             raise ConstraintError("unsupported model declaration schema")
+        if "model_description" in self._declaration:
+            description = self._declaration["model_description"]
+            if not isinstance(description, str) or not description.strip():
+                raise ConstraintError("model_description must be a nonempty string")
         # Validate declarations even when callers only query identity.
         self.input_requirements()
         self.output_specification()
@@ -101,6 +106,7 @@ class DeclaredModelAdapter(ModelAdapter):
             **{
                 key: self._declaration[key]
                 for key in ModelCapabilities.__dataclass_fields__
+                if key != "model_description" or key in self._declaration
             }
         )
 

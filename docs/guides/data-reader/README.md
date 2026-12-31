@@ -1,16 +1,30 @@
-# NiB Data Reader · 首批五种观测数据
+# NiB Data Reader · 六种观测数据
 
-本地试用版。五种数据都输出合并元数据的 Zarr v2，输入为已下载的文件。雷达配置见 [Radar readers](../radar-exchange/reader-integration.md)。当前仅测试读取、格式校验和回读，未在卫星数据上测试推理。
+[App 接入说明与端到端示例](APP_INTEGRATION.md) · [雷达读取命令](../radar-exchange/reader-integration.md) · [预报下载命名](../radar-exchange/forecast.md)
+
+本地试用版。六种数据都输出合并元数据的 Zarr v2，输入为已下载的文件。雷达配置见 [Radar readers](../radar-exchange/reader-integration.md)。当前仅测试读取、格式校验和回读，未在卫星数据上测试推理。
 
 |产品|本地输入|输出变量|已核对的样本|
 |---|---|---|---|
 |CMA CREF|Binary|reflectivity / dBZ|6 × 201 × 201，360 s|
 |DPC SRI|GeoTIFF|rain_rate / mm h-1|6 × 256 × 256，300 s|
 |DMI fullRange|ODIM HDF5|dbz / dBZ|3 × 896 × 655，600 s|
+|ArcoDataHub OPERA + Italy DPC VMI|本地 Zarr v2 / v3|vmi / dBZ|3 帧，300 s|
 |GPM IMERG Final|bkr 镜像的本地 Zarr v3|rain_rate / mm h-1|6 × 150 × 200，1800 s|
 |GOES-19 ABI L1b RadM1|M6 NetCDF|radiance_C02、radiance_C13、radiance_C15|1 次扫描，500 m 和 2 km 两套网格|
 
 DMI、IMERG 和 GOES 是本地预览读取器，使用同一条 `python -m adapters` 命令。可用 `adapter_ids(include_local=True)` 查看，尚未注册到 Atlas，也不会显示在应用的公开目录。DMI 配置见 [dmi.yaml](dmi.yaml)。CMA 和 DPC 沿用原有入口，按雷达说明启用 Zarr 导出。
+
+## ArcoDataHub VMI · [示例配置](arco.yaml)
+
+在仓库根目录运行。使用已下载的 OPERA + Italy DPC VMI 数据及 [读取器依赖](../../../adapters/mlcast_opera_plus_it_vmi/requirements.txt)。将示例路径、末帧 UTC 时间、帧数和经纬度范围改为实际值。输入为合并元数据的 Zarr，包含 vmi(time,y,x)、米制坐标和带 crs_wkt 的 crs。示例每 5 分钟一帧，不联网、不调用模型。
+
+```sh
+python -m adapters --config docs/guides/data-reader/arco.yaml --data-root demo_data
+python docs/guides/radar-exchange/validate.py observations runs/arco/observations.zarr
+```
+
+输出按所选时间与区域保留原生投影，不插值。矩形裁剪中范围外像元和缺测码 −9999 写为 NaN，覆盖内无回波保留 −9998，并记录 undetect_value。重复运行请用 --output-zarr 指定新目录。只读旧请求时不指定输出，仍返回 DataBundle。
 
 ## 卫星样例复现
 

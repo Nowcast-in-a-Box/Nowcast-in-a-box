@@ -211,6 +211,21 @@ def write_radar_bundle(bundle, path, options):
         license_text=options.get("license"),
         geographic_crs=options.get("geographic_crs"),
     )
+    if source == "mlcast_opera_plus_it_vmi":
+        metadata = bundle["metadata"]
+        frames = {t: fields["vmi"] for t, fields in bundle["data"].items()}
+        return write_observations(
+            frames,
+            path,
+            variable="vmi",
+            source_variable="vmi",
+            standard_name="equivalent_reflectivity_factor",
+            long_name="Vertical Maximum Intensity",
+            units="dBZ",
+            source_fill_value=metadata["source_fill_value"],
+            undetect_value=metadata["no_echo_value"],
+            **kwargs,
+        )
     if source == "cma_radar":
         raw = {t: fields["CREF"] for t, fields in bundle["data"].items()}
         # Follow the existing CREF decoder after scaling. Preserve negative echoes.

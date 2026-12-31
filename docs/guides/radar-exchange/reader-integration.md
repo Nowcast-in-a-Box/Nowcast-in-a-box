@@ -28,7 +28,18 @@ python docs/guides/radar-exchange/validate.py observations runs/example-cma/obse
 
 The sample mapping follows the current CMA demo convention after decoding. It keeps −128 dBZ as the no-echo sentinel and maps other values at or below −100 to NaN. It preserves other negative values. Confirm this convention before using another product. Omitting the profile keeps the original CMA export behavior.
 
-## CMA model grid
+## CMA forecasting with six scans
+
+For a live job, use six CREF binaries at six-minute intervals. Specify the first UTC scan. The last scan is the forecast reference time. The regional export does not require future observations.
+
+```sh
+python -m adapters.cma_radar.export_context --data ./data/cma --start 2024-07-05T10:00:00Z --output runs/cma/observations.zarr
+python docs/guides/radar-exchange/validate.py observations runs/cma/observations.zarr
+```
+
+See [App integration](../data-reader/APP_INTEGRATION.md) for the model command, grid, and validation checks.
+
+## CMA retrospective model grid
 
 Use an existing runtime adapter window for a model requiring projected inputs. The geographic store above cannot be passed directly to this model. The CMA demo reader selects a 3 km regional grid, replaces no echo with zero and clips negative reflectivity for the model. Use a sample with sufficient history and future frames for the reader's retrospective window.
 

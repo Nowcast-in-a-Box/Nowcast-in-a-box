@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "data_adapter_id": "example_data",
   "task": "precip-nowcast.v1",
+  "model_description": "Predict rain rate on the input grid from a sequence of rain-rate observations.",
   "status": "template",
   "weights": {
     "status": "unavailable",

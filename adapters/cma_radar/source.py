@@ -503,12 +503,18 @@ def _window_times(first: dt.datetime) -> list[dt.datetime]:
 
 
 def _check_window_times(
-    index: dict[dt.datetime, CREFFile], event_id: str, start: str
+    index: dict[dt.datetime, CREFFile],
+    event_id: str,
+    start: str,
+    *,
+    history_only: bool = False,
 ) -> list[dt.datetime]:
     first = _parse_utc(start)
     if event_id != first.strftime("%Y%m%d"):
         raise ValueError("CMA sample date must match the first context time")
     times = _window_times(first)
+    if history_only:
+        times = times[:_CONTEXT_STEPS]
     missing = [_iso_utc(time) for time in times if time not in index]
     if missing:
         raise FileNotFoundError("CMA window has missing frames: " + ", ".join(missing))
@@ -663,9 +669,10 @@ class Source(RuntimeDataAdapter):
         catalog: Path | None = None,
         center_lon: float | None = None,
         center_lat: float | None = None,
+        history_only: bool = False,
     ) -> tuple[dict, dict]:
         index = _window_file_index(path)
-        times = _check_window_times(index, event_id, start)
+        times = _check_window_times(index, event_id, start, history_only=history_only)
         grid = _regional_grid(
             118.0 if center_lon is None else center_lon,
             32.0 if center_lat is None else center_lat,
