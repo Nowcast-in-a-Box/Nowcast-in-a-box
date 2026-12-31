@@ -4,6 +4,14 @@
 
 <h1 align="center">Nowcast-in-a-Box</h1>
 
+## App 接入 · Data Reader 与 Zarr 预报
+
+[从这里开始 / App integration](docs/guides/data-reader/APP_INTEGRATION.md) · [六种观测读取器](docs/guides/data-reader/README.md) · [数据标准](docs/guides/radar-exchange/specs/0.1.0-draft/radar.md)
+
+本分支包含从原始观测到 `observations.zarr`、容器推理、`forecast.zarr` 校验和下载命名的代码。请先初始化 Atlas 子模块。模型权重沿用原版本，需按说明另行准备。
+
+[NowcastNet Dockerfile](adapters/cma_radar/nowcastnet/Dockerfile) · [pySTEPS 和 IRENE Dockerfile](scripts/forecast_containers/Dockerfile) · [容器构建与运行](scripts/forecast_containers/README.md)
+
 <p align="center">
   Run AI precipitation nowcasting models on your computer (or in the cloud).<br>
   Install Docker, start a launcher, and select a model in the browser.

@@ -1,0 +1,12 @@
+source: imerg_final
+data_dir: gpm_final.zarr
+initial_time: "2011-07-01T02:30:00Z"
+interval_minutes: 30
+history_steps: 6
+channels: [rain_rate]
+region:
+  bbox: [105, 20, 125, 35]
+output:
+  zarr:
+    profile: satellite-exchange
+    path: runs/imerg/observations.zarr

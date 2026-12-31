@@ -294,6 +294,9 @@ class MLCastZarrSource(DeclaredDataAdapter):
                 f"must be a multiple of native cadence {native}"
             )
 
+    def _prepare_crop(self, dataset, field):
+        return field
+
     def load(self, request):
         self.validate(request)
         data_dir = Path(loader_config(request)["data_dir"])
@@ -349,7 +352,7 @@ class MLCastZarrSource(DeclaredDataAdapter):
                 frame = field3d.sel(time=dt64, drop=True)
                 cropped = _crop_selected(frame, selection, request.bbox)
                 # Materialize the requested small patch so it remains usable after ds.close().
-                cropped = cropped.load()
+                cropped = self._prepare_crop(ds, cropped).load()
                 vals = np.asarray(cropped.values)
                 finite = np.isfinite(vals)
                 n = int(finite.sum())

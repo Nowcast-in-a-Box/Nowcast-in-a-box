@@ -24,22 +24,33 @@ from interfaces.data import request_from_mapping
 from interfaces.errors import ConstraintError
 
 
-def adapter_ids() -> list[str]:
+def _discover(module: str) -> list[str]:
     root = Path(__file__).resolve().parent
     return sorted(
         path.parent.name
-        for path in root.glob("*/source.py")
+        for path in root.glob(f"*/{module}.py")
         if re.fullmatch(r"[a-z][a-z0-9_]*", path.parent.name) and path.is_file()
     )
 
 
+def adapter_ids(*, include_local: bool = False) -> list[str]:
+    """Return catalog readers, optionally including offline preview readers."""
+    ids = _discover("source")
+    if include_local:
+        return sorted(set(ids).union(_discover("local_reader")))
+    return ids
+
+
 def adapter_for(source: str):
-    known = adapter_ids()
-    if source not in known:
+    if source in adapter_ids():
+        module = "source"
+    elif source in _discover("local_reader"):
+        module = "local_reader"
+    else:
         raise ConstraintError(
-            f"Unsupported source: {source}. Supported sources: {known}"
+            f"Unsupported source: {source}. Supported sources: {adapter_ids(include_local=True)}"
         )
-    return importlib.import_module(f"adapters.{source}.source").ADAPTER
+    return importlib.import_module(f"adapters.{source}.{module}").ADAPTER
 
 
 def data_root_from(explicit: str | None) -> str | None:
@@ -128,7 +139,27 @@ def run(
     print("loaded fields   :", bundle["metadata"]["n_channel_fields"])
 
     if output_zarr:
-        if request.source == "cma_radar":
+        options = (config.get("output") or {}).get("zarr")
+        options = options if isinstance(options, Mapping) else {}
+        profile = options.get("profile")
+        if request.source in {"imerg_final", "goes19_abi"}:
+            from utils.satellite_exchange import write_satellite
+
+            if overwrite_zarr or profile not in (None, "satellite-exchange"):
+                raise ConstraintError("Use satellite-exchange with a fresh output")
+            written = write_satellite(bundle, output_zarr)
+            spec_label = "NiB satellite exchange draft"
+        elif profile == "radar-exchange" or (
+            request.source in {"dmi_odim_fullrange", "mlcast_opera_plus_it_vmi"}
+            and profile is None
+        ):
+            from utils.radar_observations import write_radar_bundle
+
+            if overwrite_zarr:
+                raise ConstraintError("radar-exchange requires a new store")
+            written = write_radar_bundle(bundle, output_zarr, options)
+            spec_label = "NiB radar exchange draft"
+        elif request.source == "cma_radar":
             from adapters.cma_radar.zarr_io import write_cma_zarr
 
             written = write_cma_zarr(
@@ -174,7 +205,7 @@ def main() -> None:
         help=(
             "Optional persistent Zarr output path. "
             "Overrides output.zarr.path in YAML. "
-            "Supported by CMA radar and the current geostationary satellite adapters."
+            "Use a new destination for NiB radar and satellite exchange stores."
         ),
     )
     parser.add_argument(
